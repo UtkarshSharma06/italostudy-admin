@@ -61,7 +61,15 @@ import {
     Globe,
     ShoppingBag,
     GraduationCap,
-    ShoppingCart
+    ShoppingCart,
+    Play,
+    Target,
+    Inbox,
+    Library,
+    MessageCircle,
+    FileQuestion,
+    FileWarning,
+    MonitorPlay
 } from 'lucide-react';
 import { generateMockTestPDF } from '@/utils/pdfExport';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -83,6 +91,7 @@ const NotificationManager = lazy(() => import('@/components/admin/NotificationMa
 const ResourceManager = lazy(() => import('@/components/admin/ResourceManager'));
 const BlogManager = lazy(() => import('@/components/admin/BlogManager'));
 const MockSeriesManager = lazy(() => import('@/components/admin/MockSeriesManager'));
+const ShowcaseManager = lazy(() => import('@/components/admin/ShowcaseManager'));
 const MockResultsViewer = lazy(() => import('@/components/admin/MockResultsViewer'));
 const SubAdminManager = lazy(() => import('@/components/admin/SubAdminManager'));
 const AnalyticsOverview = lazy(() => import('@/components/admin/AnalyticsOverview'));
@@ -206,8 +215,8 @@ const SidebarContent = ({
 }) => {
     if (!isSuperAdmin && permissionsLoading) {
         return (
-            <div className="h-full w-full flex items-center justify-center bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800">
-                <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+            <div className="h-full w-full flex items-center justify-center bg-white dark:bg-[#0A0A0A] border-r border-slate-200 dark:border-white/5">
+                <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
             </div>
         );
     }
@@ -215,117 +224,118 @@ const SidebarContent = ({
     const expanded = isSidebarHovered || isMobile;
 
     return (
-        <motion.div
+        <div
             onMouseEnter={() => !isMobile && setIsSidebarHovered(true)}
             onMouseLeave={() => !isMobile && setIsSidebarHovered(false)}
-            animate={{ width: expanded ? (isMobile ? '100%' : 260) : 80 }}
-            transition={{ ease: [0.16, 1, 0.3, 1], duration: 0.5 }}
             className={cn(
-                "flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 relative z-[100]",
-                !isMobile && "overflow-hidden shadow-2xl shadow-indigo-100/10",
-                isMobile && "w-full"
+                "flex flex-col h-full bg-[#FAFAFA] dark:bg-[#0A0A0A] border-r border-slate-200 dark:border-white/5 relative z-[100] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden",
+                isMobile ? "w-full" : (expanded ? "w-[260px]" : "w-[72px]")
             )}
         >
-            <div className="h-20 flex items-center justify-center shrink-0 border-b border-slate-50 dark:border-slate-800">
-                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-100 dark:shadow-none">
-                    <ShieldCheck className="w-6 h-6" />
+            {/* Header / Logo Area */}
+            <div className="h-16 flex items-center shrink-0 border-b border-slate-200 dark:border-white/5 px-5">
+                <div className="flex items-center gap-3 w-full">
+                    <div className="w-8 h-8 bg-slate-900 dark:bg-white rounded-lg flex items-center justify-center text-white dark:text-black shrink-0">
+                        <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <span
+                        className={cn(
+                            "font-semibold text-sm text-slate-900 dark:text-white tracking-tight whitespace-nowrap transition-opacity duration-300",
+                            expanded ? "opacity-100" : "opacity-0"
+                        )}
+                    >
+                        ItaloStudy Admin
+                    </span>
                 </div>
             </div>
 
-            <nav className="flex-1 overflow-y-auto overflow-x-hidden py-6 custom-scrollbar scrollbar-hide">
+            <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 custom-scrollbar scrollbar-hide">
                 {navigationGroups.map((group, idx) => (
                     <div key={idx} className="mb-6">
-                        <AnimatePresence>
-                            {expanded && (
-                                <motion.label
-                                    initial={{ opacity: 0, x: -10 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -10 }}
-                                    transition={{ duration: 0.2 }}
-                                    className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 px-8 block mb-2 whitespace-nowrap"
-                                >
-                                    {group.title}
-                                </motion.label>
-                            )}
-                        </AnimatePresence>
-                        <div className="space-y-1.5 px-3">
-                            {group.items.map((item: any) => (
-                                <button
-                                    key={item.id}
-                                    onClick={() => { setActiveTab(item.id); isMobile && setIsMobileMenuOpen(false); }}
-                                    className={cn(
-                                        "w-full flex items-center transition-all relative group h-11 rounded-xl",
-                                        expanded ? "px-4 gap-4" : "justify-center",
-                                        activeTab === item.id ? "bg-indigo-600 text-white shadow-md shadow-indigo-100 dark:shadow-none" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
-                                    )}
-                                >
-                                    <div className={cn("shrink-0 flex items-center justify-center", expanded ? "w-5 h-5" : "w-10 h-10")}>
-                                        <item.icon className={cn("w-5 h-5 transition-transform group-hover:scale-110", activeTab === item.id ? "text-white" : "text-slate-400")} />
-                                    </div>
-                                    <AnimatePresence>
-                                        {expanded && (
-                                            <motion.span
-                                                initial={{ opacity: 0, x: -10 }}
-                                                animate={{ opacity: 1, x: 0 }}
-                                                exit={{ opacity: 0, x: -10 }}
-                                                transition={{ duration: 0.2 }}
-                                                className="truncate whitespace-nowrap"
-                                            >
-                                                {item.label}
-                                            </motion.span>
+                        <div className={`px-5 mb-2 transition-opacity duration-300 ${expanded ? "opacity-100" : "opacity-0 h-4"}`}>
+        <h4 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400/80 uppercase tracking-wider whitespace-nowrap">
+            {group.title}
+        </h4>
+    </div>
+                        
+                        <div className="space-y-0.5 px-3">
+                            {group.items.map((item: any) => {
+                                const isActive = activeTab === item.id;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        onClick={() => { setActiveTab(item.id); isMobile && setIsMobileMenuOpen(false); }}
+                                        className={cn(
+                                            "w-full flex items-center transition-all relative group h-9 rounded-md",
+                                            expanded ? "px-3 gap-3" : "justify-center",
+                                            isActive 
+                                                ? "bg-slate-200/50 dark:bg-white/10 text-slate-900 dark:text-white" 
+                                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/30 dark:hover:bg-white/5 hover:text-slate-900 dark:text-white dark:hover:text-slate-200"
                                         )}
-                                    </AnimatePresence>
-                                    {activeTab === item.id && !expanded && (
-                                        <motion.div layoutId="active-dot" className="absolute right-2 w-1.5 h-1.5 bg-white rounded-full" />
-                                    )}
-                                </button>
-                            ))}
+                                    >
+                                        <div className={cn("shrink-0 flex items-center justify-center", expanded ? "w-4 h-4" : "w-5 h-5")}>
+                                            <item.icon 
+                                                strokeWidth={isActive ? 2.5 : 2}
+                                                className={cn(
+                                                    "w-full h-full transition-colors", 
+                                                    isActive ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:text-slate-300 dark:group-hover:text-slate-300"
+                                                )} 
+                                            />
+                                        </div>
+                                        <span className={`text-[13px] font-medium truncate transition-opacity duration-300 whitespace-nowrap ${expanded ? "opacity-100 ml-3" : "opacity-0 w-0 hidden"}`}>
+        {item.label}
+    </span>
+                                        
+                                        {/* Minimal active indicator for collapsed state */}
+                                        {isActive && !expanded && (
+                                            <div className="absolute left-1 top-1/2 -translate-y-1/2 w-1 h-4 bg-slate-900 dark:bg-white dark:bg-slate-900 rounded-full" />
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 ))}
             </nav>
 
-            <div className="p-4 border-t border-slate-50 dark:border-slate-800">
+            <div className="p-3 border-t border-slate-200 dark:border-white/5">
                 <div className={cn(
-                    "bg-slate-50 dark:bg-slate-800/50 p-3 rounded-2xl flex items-center transition-all",
-                    expanded ? "justify-between" : "justify-center"
+                    "flex items-center transition-all",
+                    expanded ? "justify-between px-2" : "justify-center"
                 )}>
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm border border-slate-100 dark:border-slate-800 shrink-0">
-                            <Activity className="w-4 h-4 text-emerald-500" />
-                        </div>
+                        <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
                         <AnimatePresence>
                             {expanded && (
-                                <motion.div 
-                                    initial={{ opacity: 0, width: 0 }} 
-                                    animate={{ opacity: 1, width: 'auto' }}
-                                    exit={{ opacity: 0, width: 0 }}
-                                    transition={{ duration: 0.2 }}
-                                    className="overflow-hidden whitespace-nowrap"
+                                <motion.span 
+                                    initial={{ opacity: 0 }} 
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    className="text-[12px] font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap"
                                 >
-                                    <p className="text-[10px] font-bold text-emerald-500 uppercase leading-tight">Live</p>
-                                    <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Active</p>
-                                </motion.div>
+                                    System Active
+                                </motion.span>
                             )}
                         </AnimatePresence>
                     </div>
+                    
                     <AnimatePresence>
                         {expanded && (
                             <motion.button 
-                                initial={{ opacity: 0, scale: 0.8 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.8 }}
-                                transition={{ duration: 0.2 }}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
                                 onClick={handleSignOut} 
-                                className="p-2 hover:bg-white dark:hover:bg-slate-800 rounded-xl transition-all group shrink-0"
+                                className="p-1.5 hover:bg-slate-200/50 dark:hover:bg-white/10 rounded-md transition-colors group shrink-0"
+                                title="Sign out"
                             >
-                                <LogOut className="w-4 h-4 text-slate-300 group-hover:text-rose-500" />
+                                <LogOut className="w-4 h-4 text-slate-400 group-hover:text-slate-900 dark:text-white dark:group-hover:text-white" />
                             </motion.button>
                         )}
                     </AnimatePresence>
-                </div>
+                                </div>
             </div>
-        </motion.div>
+        </div>
     );
 };
 
@@ -1043,8 +1053,9 @@ export default function Admin() {
         {
             title: "Academics & Content", items: [
                 { id: "courses",       label: "Courses",           icon: GraduationCap },
+                { id: "showcase",      label: "Showcase Videos",   icon: MonitorPlay   },
                 { id: "learning",      label: "Lessons",           icon: Brain       },
-                { id: "resources",     label: "Resources",         icon: FileText    },
+                { id: "resources",     label: "Resources",         icon: Library     },
                 { id: "notes",         label: "Notes & PDFs",      icon: FileText    },
                 { id: "3d-labs",       label: "Labs",              icon: Box         },
                 { id: "booklet",       label: "Booklet Generator", icon: FileDown    },
@@ -1082,20 +1093,20 @@ export default function Admin() {
                 { id: "pricing",  label: "Pricing",  icon: Zap     },
                 { id: "coupons",  label: "Coupons",  icon: Ticket  },
                 { id: "ad-campaigns", label: "Ad Campaigns", icon: ShoppingBag },
-                { id: "course-ads", label: "Course Ads", icon: GraduationCap },
+                { id: "course-ads", label: "Course Ads", icon: Target },
                 { id: "abandoned-checkouts", label: "Abandoned Checkouts", icon: ShoppingCart },
-                { id: "pre-registrations", label: "Pre-Registrations", icon: Ticket },
+                { id: "pre-registrations", label: "Pre-Registrations", icon: Clock },
                 { id: "marketing",    label: "Marketing",     icon: Radar        },
                 { id: "blog",          label: "Blog",              icon: Newspaper   },
             ]
         },
         {
             title: "Support & Feedback", items: [
-                { id: "support-tickets", label: "Support Tickets", icon: MessageSquare },
-                { id: "support-topics",  label: "Help Topics",     icon: FileText },
+                { id: "support-tickets", label: "Support Tickets", icon: MessageCircle },
+                { id: "support-topics",  label: "Help Topics",     icon: FileQuestion },
                 { id: "reports",       label: "Question Reports",icon: AlertTriangle },
                 { id: "qa-reports",    label: "Q&A Reports",     icon: ShieldAlert },
-                { id: "feedback",      label: "Feedback",       icon: MessageSquare },
+                { id: "feedback",      label: "Feedback",       icon: Inbox },
                 { id: "site-reviews",  label: "Site Reviews",    icon: Star        },
             ]
         },
@@ -1123,7 +1134,7 @@ export default function Admin() {
                     <Loader2 className="w-12 h-12 animate-spin text-indigo-600" />
                     <div className="space-y-1">
                         <p className="text-lg font-semibold text-slate-900 dark:text-white">Loading Panel</p>
-                        <p className="text-sm text-slate-500">Verifying administrator access...</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Verifying administrator access...</p>
                     </div>
                 </div>
             </div>
@@ -1133,28 +1144,32 @@ export default function Admin() {
     return (
         <Layout showHeader={false}>
             <div className="flex h-screen bg-white dark:bg-slate-950 overflow-hidden">
-                <SidebarContent 
-                    isSuperAdmin={isSuperAdmin}
-                    permissionsLoading={permissionsLoading}
-                    isSidebarHovered={isSidebarHovered}
-                    setIsSidebarHovered={setIsSidebarHovered}
-                    navigationGroups={navigationGroups}
-                    activeTab={activeTab}
-                    setActiveTab={setActiveTab}
-                    setIsMobileMenuOpen={setIsMobileMenuOpen}
-                    handleSignOut={handleSignOut}
-                />
+                <div className="hidden lg:flex flex-col h-full z-[100]">
+                    <SidebarContent 
+                        isSuperAdmin={isSuperAdmin}
+                        permissionsLoading={permissionsLoading}
+                        isSidebarHovered={isSidebarHovered}
+                        setIsSidebarHovered={setIsSidebarHovered}
+                        navigationGroups={navigationGroups}
+                        activeTab={activeTab}
+                        setActiveTab={setActiveTab}
+                        setIsMobileMenuOpen={setIsMobileMenuOpen}
+                        handleSignOut={handleSignOut}
+                    />
+                </div>
 
-                <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-50/30 dark:bg-slate-950">
-                    <header className="h-20 bg-white/80 dark:bg-slate-900/80 border-b border-slate-100 dark:border-slate-800 px-6 lg:px-10 flex items-center justify-between shrink-0 sticky top-0 z-50 backdrop-blur-md">
+                <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-50 dark:bg-slate-950 relative">
+                    {/* Decorative Background for Main Content area removed for cleaner look */}
+                    
+                    <header className="h-16 bg-white dark:bg-[#0A0A0A] border-b border-slate-200 dark:border-slate-800 px-6 lg:px-10 flex items-center justify-between shrink-0 sticky top-0 z-50">
                         <div className="flex items-center gap-4">
                             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
                                 <SheetTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="lg:hidden">
-                                        <Menu className="w-6 h-6" />
+                                    <Button variant="ghost" size="icon" className="lg:hidden w-9 h-9 rounded-md -ml-2">
+                                        <Menu className="w-5 h-5" />
                                     </Button>
                                 </SheetTrigger>
-                                <SheetContent side="left" className="p-0 w-72">
+                                <SheetContent side="left" className="p-0 w-72 bg-white dark:bg-[#0A0A0A] border-r-0">
                                     <SidebarContent 
                                         isMobile
                                         isSuperAdmin={isSuperAdmin}
@@ -1170,33 +1185,30 @@ export default function Admin() {
                                 </SheetContent>
                             </Sheet>
                             <div>
-                                <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                                <h1 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight">
                                     {navigationGroups.flatMap(g => g.items).find(i => i.id === activeTab)?.label || 'Admin'}
                                 </h1>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3 lg:gap-6">
-                            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-800/50 rounded-full border border-slate-100 dark:border-slate-800/50">
-                                <div className="flex flex-col items-end mr-4">
-                                    <span className="text-sm font-bold text-slate-900 dark:text-white leading-none">
-                                        {profile?.display_name || 'Administrator'}
-                                    </span>
-                                    <div className="flex items-center gap-1.5 mt-1">
-                                        <div className={cn(
-                                            "w-1.5 h-1.5 rounded-full animate-pulse",
-                                            isSuperAdmin ? "bg-amber-500" : "bg-indigo-500"
-                                        )} />
-                                        <span className={cn(
-                                            "text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded",
-                                            isSuperAdmin ? "bg-amber-100 text-amber-700" : "bg-indigo-100 text-indigo-700"
-                                        )}>
-                                            {isSuperAdmin ? 'Super Admin' : 'Sub-Admin'}
+                        <div className="flex items-center gap-3 relative z-10">
+                            <div className="hidden md:flex items-center gap-3 px-3 py-1.5 bg-white dark:bg-[#0A0A0A] rounded-md border border-slate-200 dark:border-slate-800 shadow-sm transition-shadow">
+                                {profile?.avatar_url ? (
+                                    <img src={profile.avatar_url} alt="Profile" className="w-7 h-7 rounded-md object-cover" />
+                                ) : (
+                                    <div className="w-7 h-7 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 font-medium text-xs">
+                                        {profile?.display_name?.charAt(0) || 'A'}
+                                    </div>
+                                )}
+                                <div className="flex flex-col">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs font-medium text-slate-900 dark:text-white leading-none">
+                                            {profile?.display_name || 'Administrator'}
                                         </span>
                                         <Button 
                                             variant="ghost" 
                                             size="icon" 
-                                            className="h-4 w-4 ml-1 text-slate-400 hover:text-indigo-500"
+                                            className="h-4 w-4 text-slate-400 hover:text-slate-900 dark:text-white dark:hover:text-white shrink-0"
                                             onClick={() => {
                                                 refreshPermissions();
                                                 toast({ title: "Syncing", description: "Refreshing permissions from server..." });
@@ -1206,9 +1218,15 @@ export default function Admin() {
                                             <Activity className="w-3 h-3" />
                                         </Button>
                                     </div>
-                                </div>
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-200 dark:shadow-none">
-                                    {profile?.display_name?.charAt(0) || 'A'}
+                                    <div className="flex items-center gap-1.5 mt-1">
+                                        <div className={cn(
+                                            "w-1.5 h-1.5 rounded-full",
+                                            isSuperAdmin ? "bg-emerald-500" : "bg-blue-500"
+                                        )} />
+                                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                            {isSuperAdmin ? 'Super Admin' : 'Sub-Admin'}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -1216,36 +1234,36 @@ export default function Admin() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                                className="w-10 h-10 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-transform"
+                                className="w-9 h-9 rounded-md hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-800 transition-transform"
                             >
-                                <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-amber-500" />
-                                <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-indigo-400" />
+                                <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-slate-500 dark:text-slate-400" />
+                                <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-slate-500 dark:text-slate-400" />
                                 <span className="sr-only">Toggle theme</span>
                             </Button>
 
-                            <div className="hidden sm:block relative w-48 lg:w-80 group">
-                                <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <div className="hidden sm:block relative w-48 lg:w-64 group">
+                                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <Input
                                     placeholder="Find tools..."
                                     value={searchTerm}
                                     onChange={e => setSearchTerm(e.target.value)}
-                                    className="pl-11 h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-xs font-medium focus-visible:ring-1 focus-visible:ring-indigo-500 transition-all hover:bg-white dark:hover:bg-slate-800"
+                                    className="pl-9 h-9 rounded-md bg-white dark:bg-[#0A0A0A] border-slate-200 dark:border-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-slate-400 dark:focus-visible:ring-slate-600 transition-all"
                                 />
                             </div>
                             {(isSuperAdmin || allowedTabs.includes('notifications')) && (
-                                <Button variant="outline" size="icon" className={cn("w-10 h-10 rounded-xl transition-all border-slate-200 dark:border-slate-800", activeTab === 'notifications' ? "bg-indigo-600 border-indigo-600 text-white" : "")} onClick={() => setActiveTab('notifications')}>
-                                    <Bell className={cn("w-4 h-4", activeTab === 'notifications' ? "text-white" : "text-slate-400")} />
+                                <Button variant="ghost" size="icon" className={cn("w-9 h-9 rounded-md border border-slate-200 dark:border-slate-800 transition-all", activeTab === 'notifications' ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white" : "")} onClick={() => setActiveTab('notifications')}>
+                                    <Bell className={cn("w-4 h-4", activeTab === 'notifications' ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400")} />
                                 </Button>
                             )}
                             {(isSuperAdmin || allowedTabs.includes('system-config')) && (
-                                <Button variant="ghost" size="icon" className={cn("w-10 h-10 rounded-xl transition-all", activeTab === 'system-config' ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600" : "")} onClick={() => setActiveTab('system-config')}>
-                                    <Settings className={cn("w-4 h-4", activeTab === 'system-config' ? "text-indigo-600" : "text-slate-400")} />
+                                <Button variant="ghost" size="icon" className={cn("w-9 h-9 rounded-md transition-all", activeTab === 'system-config' ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white" : "")} onClick={() => setActiveTab('system-config')}>
+                                    <Settings className={cn("w-4 h-4", activeTab === 'system-config' ? "text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400")} />
                                 </Button>
                             )}
                         </div>
                     </header>
 
-                    <div className="flex-1 overflow-y-auto scroll-smooth pt-6 lg:pt-10 pb-24 lg:pb-32 px-4 lg:px-6 xl:px-10">
+                    <div className="flex-1 overflow-y-auto scroll-smooth pt-6 lg:pt-10 pb-24 lg:pb-32 px-4 lg:px-6 xl:px-10 relative z-10">
                         <div className="w-full mx-auto">
                             <Tabs value={activeTab} className="space-y-0 no-tabs-list">
                                 <TabsList className="hidden">
@@ -1258,6 +1276,7 @@ export default function Admin() {
                                 <TabsContent value="notes" className="mt-0 focus-visible:outline-none">{activeTab === 'notes' && <NotesManager />}</TabsContent>
                                 <TabsContent value="exam-manager" className="mt-0 focus-visible:outline-none">{activeTab === 'exam-manager' && <ExamManager />}</TabsContent>
                                 <TabsContent value="courses" className="mt-0 focus-visible:outline-none">{activeTab === 'courses' && <CourseManager />}</TabsContent>
+                                <TabsContent value="showcase" className="mt-0 focus-visible:outline-none">{activeTab === 'showcase' && <ShowcaseManager />}</TabsContent>
                                 <TabsContent value="pre-registrations" className="mt-0 focus-visible:outline-none">{activeTab === 'pre-registrations' && <PreRegistrationManager />}</TabsContent>
                                 <TabsContent value="learning" className="mt-0 focus-visible:outline-none">{activeTab === 'learning' && <LearningManager permissions={actionPermissions} isSuperAdmin={isSuperAdmin} />}</TabsContent>
                                 <TabsContent value="analytics" className="mt-0 focus-visible:outline-none">{activeTab === 'analytics' && <AnalyticsOverview />}</TabsContent>
@@ -1319,13 +1338,13 @@ export default function Admin() {
             {
                 selectedSession && (
                     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md">
-                        <div className="w-full max-w-5xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col">
+                        <div className="w-full max-w-5xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl shadow-xl overflow-hidden flex flex-col">
                             <div className="p-6 border-b border-slate-50 flex items-center justify-between">
                                 <h2 className="text-xl font-bold">{selectedSession.title}</h2>
                                 <Button variant="ghost" size="icon" onClick={() => setSelectedSession(null)}><X className="w-5 h-5" /></Button>
                             </div>
                             <div className="flex-1 overflow-y-auto p-8 space-y-6">
-                                <div className="flex gap-4 p-1.5 bg-slate-50 rounded-2xl border border-slate-100">
+                                <div className="flex gap-4 p-1.5 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800">
                                     <Button variant={importMode === 'form' ? 'default' : 'ghost'} onClick={() => setImportMode('form')} className="flex-1 rounded-xl font-bold">Manual Entry</Button>
                                     <Button variant={importMode === 'json' ? 'default' : 'ghost'} onClick={() => setImportMode('json')} className="flex-1 rounded-xl font-bold">Bulk JSON</Button>
                                 </div>
@@ -1340,7 +1359,7 @@ export default function Admin() {
                                                 className="h-32 text-xs"
                                             />
                                             {currentQuestion.passage && (
-                                                <div className="mt-2 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                                                <div className="mt-2 p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-800">
                                                     <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Passage Preview (LaTeX)</p>
                                                     <MathText content={currentQuestion.passage} className="text-sm leading-relaxed" />
                                                 </div>
@@ -1387,7 +1406,7 @@ export default function Admin() {
                                                 className="h-24 text-xs"
                                             />
                                             {currentQuestion.explanation && (
-                                                <div className="mt-2 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                                                <div className="mt-2 p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-800">
                                                     <p className="text-[10px] font-black uppercase text-slate-400 mb-2">Live Preview (LaTeX)</p>
                                                     <MathText content={currentQuestion.explanation} className="text-sm leading-relaxed" />
                                                 </div>
@@ -1420,7 +1439,7 @@ export default function Admin() {
                                         />
                                         <Button
                                             onClick={handleJsonImport}
-                                            className="w-full bg-slate-100 text-slate-900 border border-slate-200 hover:bg-slate-200 h-10 rounded-xl font-bold text-xs uppercase tracking-widest"
+                                            className="w-full bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 hover:bg-slate-200 h-10 rounded-xl font-bold text-xs uppercase tracking-widest"
                                         >
                                             Parse & Add to Queue
                                         </Button>
@@ -1461,7 +1480,7 @@ export default function Admin() {
                                                         onClick={() => setSequencingIndices([])}
                                                         variant="ghost"
                                                         size="sm"
-                                                        className="rounded-xl text-slate-500 font-bold text-[10px] uppercase"
+                                                        className="rounded-xl text-slate-500 dark:text-slate-400 font-bold text-[10px] uppercase"
                                                     >
                                                         Reset
                                                     </Button>
@@ -1535,7 +1554,7 @@ export default function Admin() {
                                                         }}
                                                         className={cn(
                                                             "p-3 rounded-xl flex justify-between items-center text-xs font-bold border transition-all",
-                                                            isSequencingMode ? "cursor-pointer border-blue-100 hover:bg-blue-50/50" : "bg-slate-50 border-slate-100",
+                                                            isSequencingMode ? "cursor-pointer border-blue-100 hover:bg-blue-50/50" : "bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-800",
                                                             isSequenced && "bg-blue-50 border-blue-300 ring-2 ring-blue-100"
                                                         )}
                                                     >
@@ -1543,14 +1562,14 @@ export default function Admin() {
                                                             {isSequencingMode && (
                                                                 <div className={cn(
                                                                     "w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border",
-                                                                    isSequenced ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-300 border-slate-200"
+                                                                    isSequenced ? "bg-blue-600 text-white border-blue-600" : "bg-white dark:bg-slate-900 text-slate-300 border-slate-200 dark:border-slate-800"
                                                                 )}>
                                                                     {isSequenced ? seqIndex + 1 : <Plus className="w-3 h-3" />}
                                                                 </div>
                                                             )}
                                                             <span className="truncate">
                                                                 {!isSequencingMode && `${i + 1}. `}
-                                                                <span className="text-[10px] font-black uppercase text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded ml-1 mr-2 tracking-wider">
+                                                                <span className="text-[10px] font-black uppercase text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded ml-1 mr-2 tracking-wider">
                                                                     {q.section_name || 'General'}
                                                                 </span>
                                                                 {q.passage && <span className="text-indigo-500 font-black mr-2 text-[10px] shrink-0">[PASSAGE]</span>}
@@ -1567,7 +1586,7 @@ export default function Admin() {
                                                         <div className="flex items-center gap-3">
                                                             {!isSequencingMode && (
                                                                 <>
-                                                                    <div className="flex items-center gap-2 px-3 py-1 bg-white border border-slate-100 rounded-lg">
+                                                                    <div className="flex items-center gap-2 px-3 py-1 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-lg">
                                                                         <Label className="text-[9px] font-black uppercase tracking-tighter text-slate-400">Add to Bank</Label>
                                                                         <Switch 
                                                                             checked={pbState.isAdded || pbState.isOpen} 
@@ -1634,7 +1653,7 @@ export default function Admin() {
                                                                             [i]: { ...prev[i], examId: e.target.value, subject, topic }
                                                                         }));
                                                                     }}
-                                                                    className="h-8 rounded-lg border border-indigo-100 bg-white px-3 text-[10px] font-bold"
+                                                                    className="h-8 rounded-lg border border-indigo-100 bg-white dark:bg-slate-900 px-3 text-[10px] font-bold"
                                                                 >
                                                                     {availableExams.map(ex => <option key={ex.id} value={ex.slug}>{ex.name}</option>)}
                                                                 </select>
@@ -1651,7 +1670,7 @@ export default function Admin() {
                                                                             [i]: { ...prev[i], subject: e.target.value, topic }
                                                                         }));
                                                                     }}
-                                                                    className="h-8 rounded-lg border border-indigo-100 bg-white px-3 text-[10px] font-bold"
+                                                                    className="h-8 rounded-lg border border-indigo-100 bg-white dark:bg-slate-900 px-3 text-[10px] font-bold"
                                                                 >
                                                                     {availableExams.find(ex => ex.slug === pbState.examId)?.sections?.map((s: any) => <option key={s.name} value={s.name}>{s.name}</option>)}
                                                                 </select>
@@ -1661,7 +1680,7 @@ export default function Admin() {
                                                                 <select 
                                                                     value={pbState.topic} 
                                                                     onChange={e => setPracticeBankToggleState(prev => ({ ...prev, [i]: { ...prev[i], topic: e.target.value } }))}
-                                                                    className="h-8 max-w-[150px] rounded-lg border border-indigo-100 bg-white px-3 text-[10px] font-bold"
+                                                                    className="h-8 max-w-[150px] rounded-lg border border-indigo-100 bg-white dark:bg-slate-900 px-3 text-[10px] font-bold"
                                                                 >
                                                                     {availableExams.find(ex => ex.slug === pbState.examId)?.syllabus?.[pbState.subject]?.map((t: any) => <option key={t.name} value={t.name}>{t.name}</option>)}
                                                                 </select>
@@ -1671,7 +1690,7 @@ export default function Admin() {
                                                                 <select 
                                                                     value={pbState.difficulty} 
                                                                     onChange={e => setPracticeBankToggleState(prev => ({ ...prev, [i]: { ...prev[i], difficulty: e.target.value } }))}
-                                                                    className="h-8 rounded-lg border border-indigo-100 bg-white px-3 text-[10px] font-bold"
+                                                                    className="h-8 rounded-lg border border-indigo-100 bg-white dark:bg-slate-900 px-3 text-[10px] font-bold"
                                                                 >
                                                                     <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
                                                                 </select>
@@ -1710,7 +1729,7 @@ export default function Admin() {
                             <motion.div 
                                 initial={{ scale: 0.9, y: 20 }}
                                 animate={{ scale: 1, y: 0 }}
-                                className="bg-white rounded-3xl p-8 shadow-2xl border border-white/20 flex flex-col items-center max-w-sm w-full mx-4"
+                                className="bg-white dark:bg-slate-900 rounded-3xl p-8 shadow-2xl border border-white/20 flex flex-col items-center max-w-sm w-full mx-4"
                             >
                                 <div className="relative w-20 h-20 mb-6">
                                     <div className="absolute inset-0 rounded-full border-4 border-indigo-100" />
@@ -1722,12 +1741,12 @@ export default function Admin() {
                                     <FileDown className="absolute inset-0 m-auto w-8 h-8 text-indigo-600" />
                                 </div>
                                 
-                                <h3 className="text-xl font-black text-slate-900 mb-2">Generating PDF</h3>
-                                <p className="text-sm font-medium text-slate-500 text-center animate-pulse">
+                                <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Generating PDF</h3>
+                                <p className="text-sm font-medium text-slate-500 dark:text-slate-400 text-center animate-pulse">
                                     {pdfProgressMessage}
                                 </p>
                                 
-                                <div className="mt-8 w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="mt-8 w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                     <motion.div 
                                         animate={{ x: ["-100%", "100%"] }}
                                         transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}

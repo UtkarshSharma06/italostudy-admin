@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    Ticket, Plus, Trash2, Tag, Calendar,
-    Check, X, RefreshCw, Hash, Percent, DollarSign,
-    Users, MessageCircle, CreditCard, GraduationCap, Layers
+ Ticket, Plus, Trash2, Tag, Calendar,
+ Check, X, RefreshCw, Hash, Percent, DollarSign,
+ Users, MessageCircle, CreditCard, GraduationCap, Layers
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -16,483 +16,483 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 type AppliesTo = 'all' | 'subscription' | 'course';
 
 interface Coupon {
-    id: string;
-    code: string;
-    discount_type: 'percent' | 'fixed';
-    discount_value: number;
-    max_uses: number | null;
-    used_count: number;
-    valid_until: string | null;
-    is_active: boolean;
-    course_id: string | null;
-    applies_to: AppliesTo;
+ id: string;
+ code: string;
+ discount_type: 'percent' | 'fixed';
+ discount_value: number;
+ max_uses: number | null;
+ used_count: number;
+ valid_until: string | null;
+ is_active: boolean;
+ course_id: string | null;
+ applies_to: AppliesTo;
 }
 
 const SCOPE_OPTIONS: { value: AppliesTo; label: string; desc: string; icon: any; color: string }[] = [
-    {
-        value: 'all',
-        label: 'All',
-        desc: 'Works on both subscriptions & courses',
-        icon: Layers,
-        color: 'indigo',
-    },
-    {
-        value: 'subscription',
-        label: 'Subscription Only',
-        desc: 'Only applies to subscription plans',
-        icon: CreditCard,
-        color: 'violet',
-    },
-    {
-        value: 'course',
-        label: 'Course Only',
-        desc: 'Only applies to course purchases',
-        icon: GraduationCap,
-        color: 'emerald',
-    },
+ {
+ value: 'all',
+ label: 'All',
+ desc: 'Works on both subscriptions & courses',
+ icon: Layers,
+ color: 'indigo',
+ },
+ {
+ value: 'subscription',
+ label: 'Subscription Only',
+ desc: 'Only applies to subscription plans',
+ icon: CreditCard,
+ color: 'violet',
+ },
+ {
+ value: 'course',
+ label: 'Course Only',
+ desc: 'Only applies to course purchases',
+ icon: GraduationCap,
+ color: 'emerald',
+ },
 ];
 
 function ScopePill({ applies_to }: { applies_to: AppliesTo }) {
-    const map: Record<AppliesTo, { label: string; cls: string }> = {
-        all:          { label: 'All',           cls: 'bg-indigo-50 text-indigo-600' },
-        subscription: { label: 'Sub Only',      cls: 'bg-violet-50 text-violet-600' },
-        course:       { label: 'Course Only',   cls: 'bg-emerald-50 text-emerald-600' },
-    };
-    const { label, cls } = map[applies_to] ?? map.all;
-    return (
-        <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider', cls)}>
-            {label}
-        </span>
-    );
+ const map: Record<AppliesTo, { label: string; cls: string }> = {
+ all: { label: 'All', cls: 'bg-indigo-50 text-indigo-600' },
+ subscription: { label: 'Sub Only', cls: 'bg-violet-50 text-violet-600' },
+ course: { label: 'Course Only', cls: 'bg-emerald-50 text-emerald-600' },
+ };
+ const { label, cls } = map[applies_to] ?? map.all;
+ return (
+ <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider', cls)}>
+ {label}
+ </span>
+ );
 }
 
 export default function CouponsManager() {
-    const [coupons, setCoupons] = useState<Coupon[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isCreating, setIsCreating] = useState(false);
+ const [coupons, setCoupons] = useState<Coupon[]>([]);
+ const [isLoading, setIsLoading] = useState(true);
+ const [isCreating, setIsCreating] = useState(false);
 
-    // New Coupon Form
-    const [newCode, setNewCode] = useState('');
-    const [newType, setNewType] = useState<'percent' | 'fixed'>('percent');
-    const [newValue, setNewValue] = useState('');
-    const [newLimit, setNewLimit] = useState('');
-    const [newAppliesTo, setNewAppliesTo] = useState<AppliesTo>('all');
-    const [newCourseId, setNewCourseId] = useState('all');
+ // New Coupon Form
+ const [newCode, setNewCode] = useState('');
+ const [newType, setNewType] = useState<'percent' | 'fixed'>('percent');
+ const [newValue, setNewValue] = useState('');
+ const [newLimit, setNewLimit] = useState('');
+ const [newAppliesTo, setNewAppliesTo] = useState<AppliesTo>('all');
+ const [newCourseId, setNewCourseId] = useState('all');
 
-    const [courses, setCourses] = useState<{ id: string, title: string }[]>([]);
-    const [couponMessage, setCouponMessage] = useState('');
-    const [isSavingMessage, setIsSavingMessage] = useState(false);
+ const [courses, setCourses] = useState<{ id: string, title: string }[]>([]);
+ const [couponMessage, setCouponMessage] = useState('');
+ const [isSavingMessage, setIsSavingMessage] = useState(false);
 
-    useEffect(() => {
-        fetchCoupons();
-        fetchPricingMessage();
-        fetchCourses();
-    }, []);
+ useEffect(() => {
+ fetchCoupons();
+ fetchPricingMessage();
+ fetchCourses();
+ }, []);
 
-    // When scope changes away from 'course', reset the specific course selector
-    useEffect(() => {
-        if (newAppliesTo !== 'course') setNewCourseId('all');
-    }, [newAppliesTo]);
+ // When scope changes away from 'course', reset the specific course selector
+ useEffect(() => {
+ if (newAppliesTo !== 'course') setNewCourseId('all');
+ }, [newAppliesTo]);
 
-    const fetchCourses = async () => {
-        try {
-            const { data } = await supabase.from('courses').select('id, title').order('created_at', { ascending: false });
-            if (data) setCourses(data);
-        } catch (err) {
-            console.error('Failed to fetch courses', err);
-        }
-    };
+ const fetchCourses = async () => {
+ try {
+ const { data } = await supabase.from('courses').select('id, title').order('created_at', { ascending: false });
+ if (data) setCourses(data);
+ } catch (err) {
+ console.error('Failed to fetch courses', err);
+ }
+ };
 
-    const fetchPricingMessage = async () => {
-        try {
-            const { data } = await supabase
-                .from('system_settings')
-                .select('value')
-                .eq('key', 'pricing_coupon_message')
-                .maybeSingle();
-            if (data && data.value) {
-                const val = data.value;
-                if (typeof val === 'string') {
-                    setCouponMessage(val);
-                } else if (val && typeof val === 'object' && (val as any).message) {
-                    setCouponMessage(String((val as any).message));
-                }
-            }
-        } catch (err) {
-            console.error('Failed to fetch pricing message');
-        }
-    };
+ const fetchPricingMessage = async () => {
+ try {
+ const { data } = await supabase
+ .from('system_settings')
+ .select('value')
+ .eq('key', 'pricing_coupon_message')
+ .maybeSingle();
+ if (data && data.value) {
+ const val = data.value;
+ if (typeof val === 'string') {
+ setCouponMessage(val);
+ } else if (val && typeof val === 'object' && (val as any).message) {
+ setCouponMessage(String((val as any).message));
+ }
+ }
+ } catch (err) {
+ console.error('Failed to fetch pricing message');
+ }
+ };
 
-    const handleSaveMessage = async () => {
-        setIsSavingMessage(true);
-        try {
-            const { error } = await supabase
-                .from('system_settings')
-                .upsert({
-                    key: 'pricing_coupon_message',
-                    value: { message: couponMessage },
-                    updated_at: new Date().toISOString()
-                });
-            if (error) throw error;
-            toast.success('Pricing message updated');
-            fetchPricingMessage();
-        } catch (err: any) {
-            toast.error(err.message);
-        } finally {
-            setIsSavingMessage(false);
-        }
-    };
+ const handleSaveMessage = async () => {
+ setIsSavingMessage(true);
+ try {
+ const { error } = await supabase
+ .from('system_settings')
+ .upsert({
+ key: 'pricing_coupon_message',
+ value: { message: couponMessage },
+ updated_at: new Date().toISOString()
+ });
+ if (error) throw error;
+ toast.success('Pricing message updated');
+ fetchPricingMessage();
+ } catch (err: any) {
+ toast.error(err.message);
+ } finally {
+ setIsSavingMessage(false);
+ }
+ };
 
-    const fetchCoupons = async () => {
-        setIsLoading(true);
-        try {
-            const { data, error } = await supabase
-                .from('coupons')
-                .select('*')
-                .order('created_at', { ascending: false });
+ const fetchCoupons = async () => {
+ setIsLoading(true);
+ try {
+ const { data, error } = await supabase
+ .from('coupons')
+ .select('*')
+ .order('created_at', { ascending: false });
 
-            if (error) throw error;
-            setCoupons((data as unknown as Coupon[]) || []);
-        } catch (err: any) {
-            toast.error('Failed to load coupons');
-        } finally {
-            setIsLoading(false);
-        }
-    };
+ if (error) throw error;
+ setCoupons((data as unknown as Coupon[]) || []);
+ } catch (err: any) {
+ toast.error('Failed to load coupons');
+ } finally {
+ setIsLoading(false);
+ }
+ };
 
-    const handleCreate = async () => {
-        if (!newCode || !newValue) {
-            toast.error('Please fill in code and value');
-            return;
-        }
+ const handleCreate = async () => {
+ if (!newCode || !newValue) {
+ toast.error('Please fill in code and value');
+ return;
+ }
 
-        setIsCreating(true);
-        try {
-            const { error } = await supabase.from('coupons').insert({
-                code: newCode.toUpperCase(),
-                discount_type: newType,
-                discount_value: parseFloat(newValue),
-                max_uses: newLimit ? parseInt(newLimit) : null,
-                applies_to: newAppliesTo,
-                // course_id only relevant when applies_to='course' AND a specific course is chosen
-                course_id: newAppliesTo === 'course' && newCourseId !== 'all' ? newCourseId : null,
-            } as any);
+ setIsCreating(true);
+ try {
+ const { error } = await supabase.from('coupons').insert({
+ code: newCode.toUpperCase(),
+ discount_type: newType,
+ discount_value: parseFloat(newValue),
+ max_uses: newLimit ? parseInt(newLimit) : null,
+ applies_to: newAppliesTo,
+ // course_id only relevant when applies_to='course' AND a specific course is chosen
+ course_id: newAppliesTo === 'course' && newCourseId !== 'all' ? newCourseId : null,
+ } as any);
 
-            if (error) throw error;
-            toast.success('Coupon created');
-            setNewCode('');
-            setNewValue('');
-            setNewLimit('');
-            setNewAppliesTo('all');
-            setNewCourseId('all');
-            fetchCoupons();
-        } catch (err: any) {
-            toast.error(err.message);
-        } finally {
-            setIsCreating(false);
-        }
-    };
+ if (error) throw error;
+ toast.success('Coupon created');
+ setNewCode('');
+ setNewValue('');
+ setNewLimit('');
+ setNewAppliesTo('all');
+ setNewCourseId('all');
+ fetchCoupons();
+ } catch (err: any) {
+ toast.error(err.message);
+ } finally {
+ setIsCreating(false);
+ }
+ };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm('Are you sure you want to delete this coupon?')) return;
-        try {
-            const { error } = await supabase.from('coupons').delete().eq('id', id);
-            if (error) throw error;
-            toast.success('Coupon deleted');
-            setCoupons(coupons.filter(c => c.id !== id));
-        } catch (err) {
-            toast.error('Failed to delete coupon');
-        }
-    };
+ const handleDelete = async (id: string) => {
+ if (!confirm('Are you sure you want to delete this coupon?')) return;
+ try {
+ const { error } = await supabase.from('coupons').delete().eq('id', id);
+ if (error) throw error;
+ toast.success('Coupon deleted');
+ setCoupons(coupons.filter(c => c.id !== id));
+ } catch (err) {
+ toast.error('Failed to delete coupon');
+ }
+ };
 
-    const toggleStatus = async (id: string, current: boolean) => {
-        try {
-            const { error } = await supabase
-                .from('coupons')
-                .update({ is_active: !current })
-                .eq('id', id);
+ const toggleStatus = async (id: string, current: boolean) => {
+ try {
+ const { error } = await supabase
+ .from('coupons')
+ .update({ is_active: !current })
+ .eq('id', id);
 
-            if (error) throw error;
-            setCoupons(coupons.map(c => c.id === id ? { ...c, is_active: !current } : c));
-            toast.success(current ? 'Coupon deactivated' : 'Coupon activated');
-        } catch (err) {
-            toast.error('Status update failed');
-        }
-    };
+ if (error) throw error;
+ setCoupons(coupons.map(c => c.id === id ? { ...c, is_active: !current } : c));
+ toast.success(current ? 'Coupon deactivated' : 'Coupon activated');
+ } catch (err) {
+ toast.error('Status update failed');
+ }
+ };
 
-    if (isLoading) return <div className="h-64 flex items-center justify-center"><RefreshCw className="animate-spin text-indigo-500" /></div>;
+ if (isLoading) return <div className="h-64 flex items-center justify-center"><RefreshCw className="animate-spin text-indigo-500" /></div>;
 
-    return (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row items-center justify-between bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm gap-4">
-                <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-rose-50 dark:bg-rose-900/30 rounded-2xl flex items-center justify-center text-rose-600 dark:text-rose-400">
-                        <Ticket className="w-6 h-6" />
-                    </div>
-                    <div>
-                        <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Coupons</h2>
-                        <p className="text-xs font-medium text-slate-400 mt-1">Manage discount codes and generated offers</p>
-                    </div>
-                </div>
-            </div>
+ return (
+ <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+ {/* Header */}
+ <div className="flex flex-col sm:flex-row items-center justify-between bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm gap-4">
+ <div className="flex items-center gap-4">
+ <div className="w-12 h-12 bg-rose-50 dark:bg-rose-900/30 rounded-xl flex items-center justify-center text-rose-600 dark:text-rose-400">
+ <Ticket className="w-6 h-6" />
+ </div>
+ <div>
+ <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Coupons</h2>
+ <p className="text-xs font-medium text-slate-400 mt-1">Manage discount codes and generated offers</p>
+ </div>
+ </div>
+ </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* ── Create Form ─────────────────────────────────────────── */}
-                <div className="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 h-fit">
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-                        <Plus className="w-4 h-4 text-indigo-500" /> New Coupon
-                    </h3>
+ <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+ {/* ── Create Form ─────────────────────────────────────────── */}
+ <div className="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-100 dark:border-slate-800 h-fit">
+ <h3 className="text-lg font-black text-slate-900 dark:text-white mb-6 flex items-center gap-2">
+ <Plus className="w-4 h-4 text-indigo-500" /> New Coupon
+ </h3>
 
-                    <div className="space-y-5">
-                        {/* Code */}
-                        <div className="space-y-2">
-                            <Label>Code</Label>
-                            <div className="relative">
-                                <Hash className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                                <Input
-                                    value={newCode}
-                                    onChange={e => setNewCode(e.target.value.toUpperCase())}
-                                    placeholder="SUMMER2024"
-                                    className="pl-9 font-mono uppercase"
-                                />
-                            </div>
-                        </div>
+ <div className="space-y-5">
+ {/* Code */}
+ <div className="space-y-2">
+ <Label>Code</Label>
+ <div className="relative">
+ <Hash className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+ <Input
+ value={newCode}
+ onChange={e => setNewCode(e.target.value.toUpperCase())}
+ placeholder="SUMMER2024"
+ className="pl-9 font-mono uppercase"
+ />
+ </div>
+ </div>
 
-                        {/* Type + Value */}
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label>Type</Label>
-                                <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
-                                    <button
-                                        onClick={() => setNewType('percent')}
-                                        className={cn("flex-1 text-xs font-bold py-1.5 rounded-md transition-all", newType === 'percent' ? "bg-white shadow text-indigo-600" : "text-slate-400 hover:text-slate-600")}
-                                    >
-                                        % Off
-                                    </button>
-                                    <button
-                                        onClick={() => setNewType('fixed')}
-                                        className={cn("flex-1 text-xs font-bold py-1.5 rounded-md transition-all", newType === 'fixed' ? "bg-white shadow text-indigo-600" : "text-slate-400 hover:text-slate-600")}
-                                    >
-                                        Fixed
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Value</Label>
-                                <div className="relative">
-                                    {newType === 'percent' ? (
-                                        <Percent className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                                    ) : (
-                                        <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                                    )}
-                                    <Input
-                                        type="number"
-                                        value={newValue}
-                                        onChange={e => setNewValue(e.target.value)}
-                                        placeholder={newType === 'percent' ? "20" : "10"}
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
-                        </div>
+ {/* Type + Value */}
+ <div className="grid grid-cols-2 gap-4">
+ <div className="space-y-2">
+ <Label>Type</Label>
+ <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+ <button
+ onClick={() => setNewType('percent')}
+ className={cn("flex-1 text-xs font-bold py-1.5 rounded-md transition-all", newType === 'percent' ? "bg-white dark:bg-slate-900 shadow text-indigo-600" : "text-slate-400 hover:text-slate-600 dark:text-slate-400")}
+ >
+ % Off
+ </button>
+ <button
+ onClick={() => setNewType('fixed')}
+ className={cn("flex-1 text-xs font-bold py-1.5 rounded-md transition-all", newType === 'fixed' ? "bg-white dark:bg-slate-900 shadow text-indigo-600" : "text-slate-400 hover:text-slate-600 dark:text-slate-400")}
+ >
+ Fixed
+ </button>
+ </div>
+ </div>
+ <div className="space-y-2">
+ <Label>Value</Label>
+ <div className="relative">
+ {newType === 'percent' ? (
+ <Percent className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+ ) : (
+ <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+ )}
+ <Input
+ type="number"
+ value={newValue}
+ onChange={e => setNewValue(e.target.value)}
+ placeholder={newType === 'percent' ? "20" : "10"}
+ className="pl-9"
+ />
+ </div>
+ </div>
+ </div>
 
-                        {/* Max Uses */}
-                        <div className="space-y-2">
-                            <Label>Max Uses (Optional)</Label>
-                            <div className="relative">
-                                <Users className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                                <Input
-                                    type="number"
-                                    value={newLimit}
-                                    onChange={e => setNewLimit(e.target.value)}
-                                    placeholder="Unlimited"
-                                    className="pl-9"
-                                />
-                            </div>
-                        </div>
+ {/* Max Uses */}
+ <div className="space-y-2">
+ <Label>Max Uses (Optional)</Label>
+ <div className="relative">
+ <Users className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+ <Input
+ type="number"
+ value={newLimit}
+ onChange={e => setNewLimit(e.target.value)}
+ placeholder="Unlimited"
+ className="pl-9"
+ />
+ </div>
+ </div>
 
-                        {/* ── Coupon Scope ── */}
-                        <div className="space-y-2">
-                            <Label>Applies To</Label>
-                            <div className="grid grid-cols-1 gap-2">
-                                {SCOPE_OPTIONS.map(opt => {
-                                    const Icon = opt.icon;
-                                    const isSelected = newAppliesTo === opt.value;
-                                    return (
-                                        <button
-                                            key={opt.value}
-                                            onClick={() => setNewAppliesTo(opt.value)}
-                                            className={cn(
-                                                'w-full flex items-center gap-3 px-4 py-3 rounded-2xl border-2 transition-all text-left',
-                                                isSelected
-                                                    ? opt.color === 'indigo' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
-                                                    : opt.color === 'violet' ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20'
-                                                    : 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20'
-                                                    : 'border-slate-100 dark:border-slate-800 hover:border-slate-200'
-                                            )}
-                                        >
-                                            <div className={cn(
-                                                'w-8 h-8 rounded-xl flex items-center justify-center shrink-0',
-                                                isSelected
-                                                    ? opt.color === 'indigo' ? 'bg-indigo-100 text-indigo-600'
-                                                    : opt.color === 'violet' ? 'bg-violet-100 text-violet-600'
-                                                    : 'bg-emerald-100 text-emerald-600'
-                                                    : 'bg-slate-100 text-slate-400'
-                                            )}>
-                                                <Icon className="w-4 h-4" />
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <p className={cn('text-xs font-black', isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400')}>
-                                                    {opt.label}
-                                                </p>
-                                                <p className="text-[10px] text-slate-400 font-medium truncate">{opt.desc}</p>
-                                            </div>
-                                            {isSelected && (
-                                                <div className={cn(
-                                                    'w-5 h-5 rounded-full flex items-center justify-center shrink-0',
-                                                    opt.color === 'indigo' ? 'bg-indigo-500' : opt.color === 'violet' ? 'bg-violet-500' : 'bg-emerald-500'
-                                                )}>
-                                                    <Check className="w-3 h-3 text-white" strokeWidth={3} />
-                                                </div>
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
+ {/* ── Coupon Scope ── */}
+ <div className="space-y-2">
+ <Label>Applies To</Label>
+ <div className="grid grid-cols-1 gap-2">
+ {SCOPE_OPTIONS.map(opt => {
+ const Icon = opt.icon;
+ const isSelected = newAppliesTo === opt.value;
+ return (
+ <button
+ key={opt.value}
+ onClick={() => setNewAppliesTo(opt.value)}
+ className={cn(
+ 'w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all text-left',
+ isSelected
+ ? opt.color === 'indigo' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-50 dark:bg-indigo-900'
+ : opt.color === 'violet' ? 'border-violet-500 bg-violet-50 dark:bg-violet-50 dark:bg-violet-900'
+ : 'border-emerald-500 bg-emerald-50 dark:bg-emerald-50 dark:bg-emerald-900'
+ : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:border-slate-800'
+ )}
+ >
+ <div className={cn(
+ 'w-8 h-8 rounded-xl flex items-center justify-center shrink-0',
+ isSelected
+ ? opt.color === 'indigo' ? 'bg-indigo-100 text-indigo-600'
+ : opt.color === 'violet' ? 'bg-violet-100 text-violet-600'
+ : 'bg-emerald-100 text-emerald-600'
+ : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+ )}>
+ <Icon className="w-4 h-4" />
+ </div>
+ <div className="flex-1 min-w-0">
+ <p className={cn('text-xs font-black', isSelected ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400')}>
+ {opt.label}
+ </p>
+ <p className="text-[10px] text-slate-400 font-medium truncate">{opt.desc}</p>
+ </div>
+ {isSelected && (
+ <div className={cn(
+ 'w-5 h-5 rounded-full flex items-center justify-center shrink-0',
+ opt.color === 'indigo' ? 'bg-indigo-500' : opt.color === 'violet' ? 'bg-violet-500' : 'bg-emerald-500'
+ )}>
+ <Check className="w-3 h-3 text-white" strokeWidth={3} />
+ </div>
+ )}
+ </button>
+ );
+ })}
+ </div>
+ </div>
 
-                        {/* Specific Course — only shown when scope is 'course' */}
-                        {newAppliesTo === 'course' && (
-                            <div className="space-y-2">
-                                <Label>Specific Course (Optional)</Label>
-                                <Select value={newCourseId} onValueChange={setNewCourseId}>
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="All courses" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Courses</SelectItem>
-                                        {courses.map(c => (
-                                            <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <p className="text-[10px] text-slate-400 font-medium">
-                                    Leave as "All Courses" to allow on any course purchase.
-                                </p>
-                            </div>
-                        )}
+ {/* Specific Course — only shown when scope is 'course' */}
+ {newAppliesTo === 'course' && (
+ <div className="space-y-2">
+ <Label>Specific Course (Optional)</Label>
+ <Select value={newCourseId} onValueChange={setNewCourseId}>
+ <SelectTrigger className="w-full">
+ <SelectValue placeholder="All courses" />
+ </SelectTrigger>
+ <SelectContent>
+ <SelectItem value="all">All Courses</SelectItem>
+ {courses.map(c => (
+ <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+ ))}
+ </SelectContent>
+ </Select>
+ <p className="text-[10px] text-slate-400 font-medium">
+ Leave as "All Courses" to allow on any course purchase.
+ </p>
+ </div>
+ )}
 
-                        <Button
-                            onClick={handleCreate}
-                            disabled={isCreating || !newCode || !newValue}
-                            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl h-12 mt-2"
-                        >
-                            {isCreating ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Create Coupon'}
-                        </Button>
-                    </div>
-                </div>
+ <Button
+ onClick={handleCreate}
+ disabled={isCreating || !newCode || !newValue}
+ className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl h-12 mt-2"
+ >
+ {isCreating ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Create Coupon'}
+ </Button>
+ </div>
+ </div>
 
-                {/* ── Pricing Message ─────────────────────────────────────── */}
-                <div className="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 h-fit space-y-6">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-                            <MessageCircle className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">Pricing Banner</h3>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Show offer on pricing page</p>
-                        </div>
-                    </div>
+ {/* ── Pricing Message ─────────────────────────────────────── */}
+ <div className="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-100 dark:border-slate-800 h-fit space-y-6">
+ <div className="flex items-center gap-3">
+ <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-50 dark:bg-indigo-900 rounded-xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+ <MessageCircle className="w-5 h-5" />
+ </div>
+ <div>
+ <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">Pricing Banner</h3>
+ <p className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">Show offer on pricing page</p>
+ </div>
+ </div>
 
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <Label className="text-[10px] uppercase font-black text-slate-400">Display Message</Label>
-                            <Input
-                                value={couponMessage}
-                                onChange={e => setCouponMessage(e.target.value)}
-                                placeholder="use coupon FIRST20 to get 20% off"
-                                className="rounded-xl h-12"
-                            />
-                        </div>
+ <div className="space-y-4">
+ <div className="space-y-2">
+ <Label className="text-[10px] uppercase font-black text-slate-400">Display Message</Label>
+ <Input
+ value={couponMessage}
+ onChange={e => setCouponMessage(e.target.value)}
+ placeholder="use coupon FIRST20 to get 20% off"
+ className="rounded-xl h-12"
+ />
+ </div>
 
-                        <Button
-                            onClick={handleSaveMessage}
-                            disabled={isSavingMessage}
-                            className="w-full bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-bold rounded-xl h-12 transition-all active:scale-95"
-                        >
-                            {isSavingMessage ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Update Message'}
-                        </Button>
-                    </div>
-                </div>
+ <Button
+ onClick={handleSaveMessage}
+ disabled={isSavingMessage}
+ className="w-full bg-slate-900 dark:bg-white dark:bg-slate-900 dark:text-slate-900 dark:text-white text-white font-bold rounded-xl h-12 transition-all active:scale-95"
+ >
+ {isSavingMessage ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Update Message'}
+ </Button>
+ </div>
+ </div>
 
-                {/* ── Coupon List ──────────────────────────────────────────── */}
-                <div className="lg:col-span-2 space-y-4">
-                    {coupons.map(coupon => (
-                        <div key={coupon.id} className="group bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 flex items-center justify-between hover:shadow-md transition-all">
-                            <div className="flex items-center gap-6">
-                                <div className={cn(
-                                    "w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-black border-2",
-                                    coupon.is_active ? "bg-emerald-50 border-emerald-100 text-emerald-600" : "bg-slate-50 border-slate-100 text-slate-300"
-                                )}>
-                                    <span className="text-xl">
-                                        {coupon.discount_type === 'percent' ? `${coupon.discount_value}%` : `€${coupon.discount_value}`}
-                                    </span>
-                                    <span className="text-[9px] uppercase tracking-wider">OFF</span>
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-3 flex-wrap">
-                                        <h4 className="text-lg font-black font-mono tracking-tight text-slate-900 dark:text-white uppercase">{coupon.code}</h4>
-                                        <span className={cn(
-                                            "text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest",
-                                            coupon.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
-                                        )}>
-                                            {coupon.is_active ? 'Active' : 'Inactive'}
-                                        </span>
-                                        {/* Scope pill */}
-                                        <ScopePill applies_to={coupon.applies_to ?? 'all'} />
-                                    </div>
-                                    <div className="flex items-center gap-4 mt-2 text-xs text-slate-400 font-medium flex-wrap">
-                                        <span className="flex items-center gap-1.5"><Tag size={12} /> {coupon.used_count} used</span>
-                                        {coupon.max_uses && (
-                                            <span className="flex items-center gap-1.5"><Users size={12} /> Limit: {coupon.max_uses}</span>
-                                        )}
-                                        {coupon.course_id && (
-                                            <span className="flex items-center gap-1.5 bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider">Course Specific</span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
+ {/* ── Coupon List ──────────────────────────────────────────── */}
+ <div className="lg:col-span-2 space-y-4">
+ {coupons.map(coupon => (
+ <div key={coupon.id} className="group bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center justify-between hover:shadow-md transition-all">
+ <div className="flex items-center gap-6">
+ <div className={cn(
+ "w-16 h-16 rounded-xl flex flex-col items-center justify-center font-black border-2",
+ coupon.is_active ? "bg-emerald-50 border-emerald-100 text-emerald-600" : "bg-slate-50 dark:bg-slate-800 border-slate-100 dark:border-slate-800 text-slate-300"
+ )}>
+ <span className="text-xl">
+ {coupon.discount_type === 'percent' ? `${coupon.discount_value}%` : `€${coupon.discount_value}`}
+ </span>
+ <span className="text-[9px] uppercase tracking-wider">OFF</span>
+ </div>
+ <div>
+ <div className="flex items-center gap-3 flex-wrap">
+ <h4 className="text-lg font-black font-mono tracking-tight text-slate-900 dark:text-white uppercase">{coupon.code}</h4>
+ <span className={cn(
+ "text-[9px] font-bold px-2 py-0.5 rounded-full uppercase ",
+ coupon.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+ )}>
+ {coupon.is_active ? 'Active' : 'Inactive'}
+ </span>
+ {/* Scope pill */}
+ <ScopePill applies_to={coupon.applies_to ?? 'all'} />
+ </div>
+ <div className="flex items-center gap-4 mt-2 text-xs text-slate-400 font-medium flex-wrap">
+ <span className="flex items-center gap-1.5"><Tag size={12} /> {coupon.used_count} used</span>
+ {coupon.max_uses && (
+ <span className="flex items-center gap-1.5"><Users size={12} /> Limit: {coupon.max_uses}</span>
+ )}
+ {coupon.course_id && (
+ <span className="flex items-center gap-1.5 bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider">Course Specific</span>
+ )}
+ </div>
+ </div>
+ </div>
 
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => toggleStatus(coupon.id, coupon.is_active)}
-                                    className={cn("rounded-xl h-10 w-10 p-0", coupon.is_active ? "text-emerald-600 bg-emerald-50" : "text-slate-400 bg-slate-50")}
-                                >
-                                    {coupon.is_active ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleDelete(coupon.id)}
-                                    className="rounded-xl h-10 w-10 p-0 text-slate-300 hover:text-rose-500 hover:bg-rose-50"
-                                >
-                                    <Trash2 size={16} />
-                                </Button>
-                            </div>
-                        </div>
-                    ))}
+ <div className="flex items-center gap-2">
+ <Button
+ variant="ghost"
+ size="sm"
+ onClick={() => toggleStatus(coupon.id, coupon.is_active)}
+ className={cn("rounded-xl h-10 w-10 p-0", coupon.is_active ? "text-emerald-600 bg-emerald-50" : "text-slate-400 bg-slate-50 dark:bg-slate-800")}
+ >
+ {coupon.is_active ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}
+ </Button>
+ <Button
+ variant="ghost"
+ size="sm"
+ onClick={() => handleDelete(coupon.id)}
+ className="rounded-xl h-10 w-10 p-0 text-slate-300 hover:text-rose-500 hover:bg-rose-50"
+ >
+ <Trash2 size={16} />
+ </Button>
+ </div>
+ </div>
+ ))}
 
-                    {coupons.length === 0 && (
-                        <div className="text-center py-20 bg-slate-50 rounded-[2.5rem] border border-dashed border-slate-200">
-                            <Ticket className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                            <p className="text-slate-400 font-medium">No coupons generated yet</p>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
+ {coupons.length === 0 && (
+ <div className="text-center py-20 bg-slate-50 dark:bg-slate-800 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+ <Ticket className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+ <p className="text-slate-400 font-medium">No coupons generated yet</p>
+ </div>
+ )}
+ </div>
+ </div>
+ </div>
+ );
 }
