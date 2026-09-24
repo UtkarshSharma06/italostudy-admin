@@ -127,7 +127,7 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  if (activeTab === 'unverified') query = query.eq('email_verified', false);
 
  if (searchQuery) {
- query = query.or(`display_name.ilike.%${searchQuery}%,username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,phone_number.ilike.%${searchQuery}%,id.ilike.%${searchQuery}%,country.ilike.%${searchQuery}%`);
+ query = query.or(`display_name.ilike.%${searchQuery}%,username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,phone_number.ilike.%${searchQuery}%,country.ilike.%${searchQuery}%`);
  }
 
  const from = (currentPage - 1) * itemsPerPage;
@@ -869,3 +869,4 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  </div>
  );
 }
+

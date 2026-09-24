@@ -168,7 +168,13 @@ export default function AnalyticsOverview() {
  
  let unreplied_tickets_count = 0;
  if (unrepliedTicketsRes.data) {
- unreplied_tickets_count = unrepliedTicketsRes.data.filter((t: any) => !t.support_messages?.some((m: any) => m.sender_type === 'admin')).length;
+ // Action needed = open tickets where admin has NOT replied yet
+ unreplied_tickets_count = unrepliedTicketsRes.data.filter((t: any) => {
+ const msgs = t.support_messages || [];
+ return !msgs.some((m: any) => m.sender_type === 'admin');
+ }).length;
+ } else if (unrepliedTicketsRes.count !== undefined) {
+ unreplied_tickets_count = unrepliedTicketsRes.count || 0;
  }
 
  setStats({
