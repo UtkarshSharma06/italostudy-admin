@@ -10,7 +10,7 @@ import {
  PlusCircle, MinusCircle, GripVertical,
  ArrowUp, ArrowDown, MessageSquare,
  Rocket, AlertTriangle, DollarSign,
- Loader2, BadgeCheck
+ Loader2, BadgeCheck, BookOpen, GraduationCap, Crown
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -23,6 +23,7 @@ interface PlanCycle {
  price: number;
  durationValue: number;
  durationUnit: 'days' | 'months' | 'years';
+ isOneTime?: boolean;
  dodoId?: string;
  dodoPkrId?: string;
  dodoBdtId?: string;
@@ -42,6 +43,9 @@ interface Plan {
  badge: string;
  isVisible: boolean;
  regionalPrices?: Record<string, number>;
+ includedCourseIds?: string[];
+ includedProductIds?: string[];
+ autoIncludeAllCourses?: boolean;
 }
 
 interface Feature {
@@ -60,7 +64,8 @@ const IconMap: any = {
  Zap: Zap,
  Sparkles: Sparkles,
  Layers: Layers,
- Layout: Layout
+ Layout: Layout,
+ Crown: Crown
 };
 
 const RegionalPriceEditor = ({
@@ -142,6 +147,8 @@ export default function PricingManager() {
  const [isLoading, setIsLoading] = useState(true);
  const [isSaving, setIsSaving] = useState(false);
  const [config, setConfig] = useState<PricingConfig | null>(null);
+ const [availableCourses, setAvailableCourses] = useState<{ id: string; title: string; is_active: boolean }[]>([]);
+ const [availableProducts, setAvailableProducts] = useState<{ id: string; title: string; type: string; is_bundle?: boolean }[]>([]);
 
  useEffect(() => {
  fetchPricing();
@@ -150,11 +157,14 @@ export default function PricingManager() {
  const fetchPricing = async () => {
  setIsLoading(true);
  try {
- const { data, error } = await supabase
- .from('system_settings')
- .select('*')
- .eq('key', 'pricing_plans')
- .single();
+ const [{ data, error }, coursesRes, productsRes] = await Promise.all([
+ supabase.from('system_settings').select('*').eq('key', 'pricing_plans').single(),
+ (supabase as any).from('courses').select('id, title, is_active').order('title'),
+ (supabase as any).from('store_products').select('id, title, type, is_bundle, is_active').eq('is_active', true).order('title'),
+ ]);
+
+ if (coursesRes.data) setAvailableCourses(coursesRes.data);
+ if (productsRes.data) setAvailableProducts(productsRes.data);
 
  if (error && error.code !== 'PGRST116') throw error;
 
@@ -266,9 +276,61 @@ export default function PricingManager() {
  color: 'from-slate-400 to-slate-600',
  isPopular: false,
  badge: '',
- isVisible: true
+ isVisible: true,
+ includedCourseIds: [],
+ includedProductIds: [],
+ autoIncludeAllCourses: false
  };
  setConfig({ ...config, plans: [...config.plans, newPlan] });
+ };
+
+ const addGlobalPlusPreset = () => {
+ if (!config) return;
+ if (config.plans.some(p => p.id === 'global_plus')) {
+ toast.info('Global Plus plan already exists.');
+ return;
+ }
+ const globalPlusPlan: Plan = {
+ id: 'global_plus',
+ name: 'Global Plus',
+ description: 'Everything in Global + Video Courses, Upcoming Courses, Books & Exam Mock Packs',
+ cycles: [
+ {
+ id: 'global_plus_annual',
+ name: '1 Year Season Pass',
+ price: 109,
+ durationValue: 1,
+ durationUnit: 'years',
+ isOneTime: true,
+ regionalPrices: { INR: 4999, PKR: 13999, BDT: 5999 },
+ dodoId: '',
+ dodoPkrId: '',
+ dodoBdtId: ''
+ }
+ ],
+ icon: 'Crown',
+ color: 'from-amber-400 to-orange-500',
+ isPopular: false,
+ badge: 'ALL-ACCESS PASS',
+ isVisible: true,
+ regionalPrices: { INR: 4999, PKR: 13999, BDT: 5999 },
+ includedCourseIds: [],
+ includedProductIds: [],
+ autoIncludeAllCourses: true
+ };
+ const newComparison = config.comparison.map(feat => ({ ...feat, global_plus: feat.global ?? true }));
+ setConfig({ ...config, plans: [...config.plans, globalPlusPlan], comparison: newComparison });
+ toast.success('Global Plus preset added — select included books/courses and click Publish Changes.');
+ };
+
+ const togglePlanEntitlement = (planId: string, field: 'includedCourseIds' | 'includedProductIds', itemId: string) => {
+ const plan = config?.plans.find(p => p.id === planId);
+ if (!plan) return;
+ const current = Array.isArray(plan[field]) ? plan[field]! : [];
+ const next = current.includes(itemId)
+ ? current.filter(id => id !== itemId)
+ : [...current, itemId];
+ updatePlan(planId, { [field]: next });
  };
 
  const removePlan = (id: string) => {
@@ -418,8 +480,17 @@ export default function PricingManager() {
  <Input value={plan.name} onChange={e => updatePlan(plan.id, { name: e.target.value })} className="rounded-xl" />
  </div>
  <div className="space-y-2">
- <Label className="text-[10px] uppercase font-black text-slate-400">ID (System Only)</Label>
- <Input value={plan.id} disabled className="rounded-xl bg-slate-50 dark:bg-slate-800 opacity-50" />
+ <Label className="text-[10px] uppercase font-black text-slate-400">Plan Description</Label>
+ <Input value={plan.description || ''} onChange={e => updatePlan(plan.id, { description: e.target.value })} placeholder="Short tagline shown under plan name" className="rounded-xl" />
+ </div>
+ <div className="space-y-2">
+ <Label className="text-[10px] uppercase font-black text-slate-400">Plan ID (Slug)</Label>
+ <Input
+ value={plan.id}
+ onChange={e => updatePlan(plan.id, { id: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })}
+ disabled={['explorer', 'pro', 'elite', 'global', 'global_plus'].includes(plan.id)}
+ className={cn("rounded-xl", ['explorer', 'pro', 'elite', 'global', 'global_plus'].includes(plan.id) && "bg-slate-50 dark:bg-slate-800 opacity-50")}
+ />
  </div>
 
  <RegionalPriceEditor
@@ -523,6 +594,20 @@ export default function PricingManager() {
  </div>
  </div>
 
+ <label className="flex items-center gap-2 pt-1 cursor-pointer">
+ <input
+ type="checkbox"
+ checked={Boolean(cycle.isOneTime)}
+ onChange={e => {
+ const newCycles = [...plan.cycles];
+ newCycles[cIdx] = { ...cycle, isOneTime: e.target.checked };
+ updatePlan(plan.id, { cycles: newCycles });
+ }}
+ className="w-3.5 h-3.5 rounded text-amber-600 cursor-pointer"
+ />
+ <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">One-Time Pass (No Auto-Renewal)</span>
+ </label>
+
  <div className="mt-3 space-y-2 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
  <p className="text-[8px] font-black uppercase text-slate-400 mb-2">Gateway Subscription Plan IDs</p>
  <div className="space-y-1">
@@ -589,6 +674,95 @@ export default function PricingManager() {
  <label htmlFor={`visible-${plan.id}`} className="text-xs font-bold text-slate-600 dark:text-slate-400 cursor-pointer text-emerald-600/80">Show on Website</label>
  </div>
  </div>
+
+ {/* Included Video Courses & Store Books Picker */}
+ <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+ <div className="space-y-2">
+ <div className="flex items-center justify-between">
+ <Label className="text-[10px] uppercase font-black text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+ <GraduationCap className="w-3.5 h-3.5" /> Included Video Courses ({(plan.includedCourseIds || []).length})
+ </Label>
+ </div>
+ <label className="flex items-center gap-2 p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 cursor-pointer">
+ <input
+ type="checkbox"
+ checked={Boolean(plan.autoIncludeAllCourses)}
+ onChange={e => updatePlan(plan.id, { autoIncludeAllCourses: e.target.checked })}
+ className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+ />
+ <span className="text-[11px] font-bold text-indigo-900 dark:text-indigo-200">
+ Auto-include all active &amp; upcoming courses
+ </span>
+ </label>
+ <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+ {availableCourses.map(course => {
+ const checked = Boolean(plan.autoIncludeAllCourses) || (plan.includedCourseIds || []).includes(course.id);
+ return (
+ <label
+ key={course.id}
+ className={cn(
+ "flex items-center gap-2 p-2 rounded-lg border text-xs transition-colors cursor-pointer",
+ checked
+ ? "bg-indigo-50/40 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800"
+ : "bg-slate-50/60 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800"
+ )}
+ >
+ <input
+ type="checkbox"
+ checked={checked}
+ disabled={Boolean(plan.autoIncludeAllCourses)}
+ onChange={() => togglePlanEntitlement(plan.id, 'includedCourseIds', course.id)}
+ className="w-3.5 h-3.5 rounded text-indigo-600"
+ />
+ <span className="truncate font-semibold text-slate-700 dark:text-slate-200 flex-1">{course.title}</span>
+ {!course.is_active && (
+ <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">Draft</span>
+ )}
+ </label>
+ );
+ })}
+ {availableCourses.length === 0 && (
+ <p className="text-[10px] text-slate-400 italic">No courses found.</p>
+ )}
+ </div>
+ </div>
+
+ <div className="space-y-2">
+ <Label className="text-[10px] uppercase font-black text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+ <BookOpen className="w-3.5 h-3.5" /> Included Store Books &amp; Mocks ({(plan.includedProductIds || []).length})
+ </Label>
+ <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+ {availableProducts.map(product => {
+ const checked = (plan.includedProductIds || []).includes(product.id);
+ return (
+ <label
+ key={product.id}
+ className={cn(
+ "flex items-center gap-2 p-2 rounded-lg border text-xs transition-colors cursor-pointer",
+ checked
+ ? "bg-purple-50/50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800"
+ : "bg-slate-50/60 dark:bg-slate-800/40 border-slate-100 dark:border-slate-800"
+ )}
+ >
+ <input
+ type="checkbox"
+ checked={checked}
+ onChange={() => togglePlanEntitlement(plan.id, 'includedProductIds', product.id)}
+ className="w-3.5 h-3.5 rounded text-purple-600"
+ />
+ <span className="truncate font-semibold text-slate-700 dark:text-slate-200 flex-1">{product.title}</span>
+ <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+ {product.is_bundle ? 'Bundle' : product.type}
+ </span>
+ </label>
+ );
+ })}
+ {availableProducts.length === 0 && (
+ <p className="text-[10px] text-slate-400 italic">No active store products found.</p>
+ )}
+ </div>
+ </div>
+ </div>
  </div>
 
 
@@ -629,13 +803,24 @@ export default function PricingManager() {
  </div>
  </div>
  ))}
+ <div className="bg-slate-50 dark:bg-[#0A0A0A] rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-8 text-slate-400 gap-4 min-h-[400px]">
+ {!config.plans.some(p => p.id === 'global_plus') && (
+ <button
+ onClick={addGlobalPlusPreset}
+ className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black uppercase text-xs shadow-lg shadow-amber-500/20 hover:brightness-105 transition-all flex items-center justify-center gap-2"
+ >
+ <Crown size={18} />
+ Add Global Plus (€109 Pass)
+ </button>
+ )}
  <button
  onClick={addPlan}
- className="bg-slate-50 dark:bg-[#0A0A0A] rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-8 text-slate-400 hover:text-indigo-500 hover:border-indigo-500 transition-all gap-4 min-h-[400px]"
+ className="flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-indigo-500 transition-colors"
  >
  <PlusCircle size={32} />
- <span className="font-black uppercase text-xs">Add New Tier</span>
+ <span className="font-black uppercase text-xs">Add Custom Tier</span>
  </button>
+ </div>
  </div>
  </TabsContent>
 

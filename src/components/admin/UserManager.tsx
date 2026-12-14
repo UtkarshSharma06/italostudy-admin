@@ -17,8 +17,10 @@ import {
  Copy,
  Hash,
  Phone,
- RefreshCw
+ RefreshCw,
+ Activity
 } from 'lucide-react';
+import { StudentActivityTracker } from './StudentActivityTracker';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -46,6 +48,7 @@ interface Profile {
  email_verified: boolean;
  auth_providers: string[];
  phone_number: string | null;
+ provider_subscription_id?: string | null;
 }
 
 interface MarketingLead {
@@ -100,6 +103,15 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  // Per-user pending tier & duration selections (before admin clicks Apply)
  const [userPendingTiers, setUserPendingTiers] = useState<Record<string, string>>({});
  const [userDurations, setUserDurations] = useState<Record<string, number>>({});
+ const [availablePlans, setAvailablePlans] = useState<{ id: string; name: string }[]>([
+ { id: 'explorer', name: 'Free/Explorer' },
+ { id: 'pro', name: 'Pro Plan' },
+ { id: 'global', name: 'Global Admission' },
+ { id: 'global_plus', name: 'Global Plus' },
+ ]);
+ const [trackingUserId, setTrackingUserId] = useState<string | null>(null);
+ const [trackingUserName, setTrackingUserName] = useState<string>('');
+ const [isTrackerOpen, setIsTrackerOpen] = useState(false);
  const itemsPerPage = 10;
  const { toast } = useToast();
 
@@ -108,6 +120,49 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  setCurrentPage(1);
  setCurrentLeadPage(1);
  }, [searchQuery, activeTab]);
+
+ useEffect(() => {
+ (async () => {
+ try {
+ const { data } = await supabase
+ .from('system_settings')
+ .select('value')
+ .eq('key', 'pricing_plans')
+ .maybeSingle();
+ const dbPlans = (data?.value as any)?.plans;
+ if (Array.isArray(dbPlans) && dbPlans.length > 0) {
+ const base: { id: string; name: string }[] = [
+ { id: 'explorer', name: 'Free/Explorer' },
+ { id: 'pro', name: 'Pro Plan' },
+ { id: 'global', name: 'Global Admission' },
+ { id: 'global_plus', name: 'Global Plus' },
+ ];
+ const merged = new Map<string, { id: string; name: string }>();
+ base.forEach(p => merged.set(p.id, p));
+ dbPlans.forEach((p: any) => {
+ if (!p?.id) return;
+ merged.set(p.id, {
+ id: p.id,
+ name: p.id === 'explorer' ? 'Free/Explorer' : (p.name || p.id),
+ });
+ });
+ setAvailablePlans(Array.from(merged.values()));
+ }
+ } catch {
+ // fallback to defaults
+ }
+ })();
+ }, []);
+
+ const resolveUserPlanId = (u: Profile): string => {
+ const sel = (u.selected_plan || '').toLowerCase();
+ if (sel && sel !== 'free' && sel !== 'initiate') return u.selected_plan!;
+ if (sel === 'free' || sel === 'initiate' || sel === 'explorer') return 'explorer';
+ const t = (u.subscription_tier || '').toLowerCase();
+ if (t === 'global' || t === 'elite') return 'global';
+ if (t === 'pro') return 'pro';
+ return 'explorer';
+ };
 
  const fetchUsers = async () => {
  setIsLoading(true);
@@ -127,7 +182,7 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  if (activeTab === 'unverified') query = query.eq('email_verified', false);
 
  if (searchQuery) {
- query = query.or(`display_name.ilike.%${searchQuery}%,username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,phone_number.ilike.%${searchQuery}%,country.ilike.%${searchQuery}%`);
+ query = query.or(`display_name.ilike."%${searchQuery.replace(/\"/g, '')}%",username.ilike."%${searchQuery.replace(/\"/g, '')}%",email.ilike."%${searchQuery.replace(/\"/g, '')}%",phone_number.ilike."%${searchQuery.replace(/\"/g, '')}%",country.ilike."%${searchQuery.replace(/\"/g, '')}%"`);
  }
 
  const from = (currentPage - 1) * itemsPerPage;
@@ -156,7 +211,7 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  let query = supabase.from('marketing_leads' as any).select('*', { count: 'exact' });
  
  if (searchQuery) {
- query = query.or(`email.ilike.%${searchQuery}%,source.ilike.%${searchQuery}%`);
+ query = query.or(`email.ilike."%${searchQuery.replace(/\"/g, '')}%",source.ilike."%${searchQuery.replace(/\"/g, '')}%"`);
  }
 
  const from = (currentLeadPage - 1) * itemsPerPage;
@@ -278,18 +333,19 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  }
  };
 
- const handleUpdateTier = async (userId: string, newTier: string, userName: string, months: number = 1) => {
+ const handleUpdateTier = async (userId: string, newPlanId: string, userName: string, months: number = 1) => {
  try {
- const planMap: Record<string, string> = {
- 'free': 'explorer',
- 'initiate': 'explorer',
- 'pro': 'pro',
- 'global': 'global'
- };
+ const normalizedPlan = ['free', 'initiate', 'explorer', ''].includes(newPlanId) ? 'explorer' : newPlanId;
+ const dbTier =
+ normalizedPlan === 'explorer'
+ ? 'initiate'
+ : normalizedPlan === 'pro'
+ ? 'pro'
+ : 'global';
 
- // Calculate expiry based on selected months; free = null
+ // Calculate expiry based on selected months; explorer = null
  let expiryDate: string | null = null;
- if (newTier !== 'free' && newTier !== 'initiate') {
+ if (normalizedPlan !== 'explorer') {
  const d = new Date();
  d.setMonth(d.getMonth() + months);
  expiryDate = d.toISOString();
@@ -298,25 +354,27 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  const { error } = await supabase
  .from('profiles')
  .update({
- subscription_tier: newTier === 'free' ? 'initiate' : newTier,
- selected_plan: planMap[newTier] || 'explorer',
+ subscription_tier: dbTier,
+ selected_plan: normalizedPlan,
  subscription_expiry_date: expiryDate,
  })
  .eq('id', userId);
 
  if (error) throw error;
 
+ const planLabel = availablePlans.find(p => p.id === normalizedPlan)?.name || normalizedPlan.toUpperCase();
  const expiryLabel = expiryDate
  ? `${months} month${months > 1 ? 's' : ''} → expires ${new Date(expiryDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
  : 'Free plan (no expiry)';
 
  toast({
  title: "Plan Updated ✅",
- description: `${userName} → ${newTier.toUpperCase()}. ${expiryLabel}`,
+ description: `${userName} → ${planLabel}. ${expiryLabel}`,
  });
 
  // Clear pending state for this user
  setUserPendingTiers(prev => { const n = {...prev}; delete n[userId]; return n; });
+ setUserDurations(prev => { const n = {...prev}; delete n[userId]; return n; });
  fetchUsers();
  } catch (error: any) {
  console.error('Update tier error:', error);
@@ -495,19 +553,33 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  <td className="p-4">
  <div className="flex flex-col gap-1.5">
  <div className="flex items-center gap-1.5 flex-wrap">
+ {(() => {
+ const currentPlanId = userPendingTiers[user.id] ?? resolveUserPlanId(user);
+ const isFreePlan = ['explorer', 'free', 'initiate', ''].includes(currentPlanId);
+ const hasCustomPlan = !availablePlans.some(p => p.id === currentPlanId);
+ return (
+ <>
  <select
- value={userPendingTiers[user.id] ?? (user.subscription_tier || 'free')}
- onChange={(e) => setUserPendingTiers(prev => ({ ...prev, [user.id]: e.target.value }))}
+ value={currentPlanId}
+ onChange={(e) => {
+ const nextId = e.target.value;
+ setUserPendingTiers(prev => ({ ...prev, [user.id]: nextId }));
+ if (nextId === 'global_plus' && userDurations[user.id] === undefined) {
+ setUserDurations(prev => ({ ...prev, [user.id]: 12 }));
+ }
+ }}
  disabled={user.role === 'admin'}
  className="text-[10px] font-bold px-2 py-1 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
  >
- <option value="free">Free/Explorer</option>
- <option value="pro">Pro Plan</option>
- <option value="global">Global Admission</option>
+ {availablePlans.map(p => (
+ <option key={p.id} value={p.id}>{p.name}</option>
+ ))}
+ {hasCustomPlan && (
+ <option value={currentPlanId}>{currentPlanId}</option>
+ )}
  </select>
 
- {(userPendingTiers[user.id] ?? user.subscription_tier) !== 'free' &&
- (userPendingTiers[user.id] ?? user.subscription_tier) !== 'initiate' && (
+ {!isFreePlan && (
  <select
  value={userDurations[user.id] ?? 1}
  onChange={(e) => setUserDurations(prev => ({ ...prev, [user.id]: Number(e.target.value) }))}
@@ -523,22 +595,36 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  {(userPendingTiers[user.id] !== undefined || userDurations[user.id] !== undefined) && !user.is_banned && (
  <button
  onClick={() => {
- const tier = userPendingTiers[user.id] ?? user.subscription_tier ?? 'free';
  const months = userDurations[user.id] ?? 1;
- handleUpdateTier(user.id, tier, user.display_name || user.username || 'User', months);
+ handleUpdateTier(user.id, currentPlanId, user.display_name || user.username || 'User', months);
  }}
  className="text-[9px] font-black uppercase px-2 py-1 rounded bg-indigo-600 text-white hover:bg-indigo-700"
  >
  Apply
  </button>
  )}
+ </>
+ );
+ })()}
  </div>
  
  {user.subscription_expiry_date ? (
- <span className={cn("text-[9px] font-black uppercase px-1.5 py-0.5 rounded w-max", new Date(user.subscription_expiry_date) < new Date() ? 'text-red-500 bg-red-50' : 'text-emerald-600 bg-emerald-50')}>
- {new Date(user.subscription_expiry_date) < new Date() ? '⚠ Expired ' : 'Until '}
- {new Date(user.subscription_expiry_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })}
- </span>
+ <div className="flex flex-col gap-1">
+  <span className={cn("text-[9px] font-black uppercase px-1.5 py-0.5 rounded w-max", new Date(user.subscription_expiry_date) < new Date() ? 'text-red-500 bg-red-50' : 'text-emerald-600 bg-emerald-50')}>
+  {new Date(user.subscription_expiry_date) < new Date() ? '⚠ Expired ' : 'Active Until '}
+  {new Date(user.subscription_expiry_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })}
+  </span>
+  {new Date(user.subscription_expiry_date) >= new Date() && !user.provider_subscription_id && (user.subscription_tier !== 'initiate' && user.subscription_tier !== 'free') && (
+   <span className="text-[8px] font-black uppercase text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded w-max border border-amber-200">
+    Cancelled / Manual
+   </span>
+  )}
+  {new Date(user.subscription_expiry_date) >= new Date() && user.provider_subscription_id && (
+   <span className="text-[8px] font-black uppercase text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded w-max border border-indigo-200">
+    Auto-Renewing
+   </span>
+  )}
+ </div>
  ) : (
  user.subscription_tier && user.subscription_tier !== 'initiate' && user.subscription_tier !== 'free' && (
  <span className="text-[9px] font-black uppercase text-amber-500 bg-amber-50 px-1.5 py-0.5 rounded w-max">No Expiry ⚠</span>
@@ -587,6 +673,18 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  </Button>
  )}
 
+ <Button
+ variant="ghost" size="icon"
+ className="h-8 w-8 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"
+ onClick={() => {
+   setTrackingUserId(user.id);
+   setTrackingUserName(user.display_name || user.username || 'User');
+   setIsTrackerOpen(true);
+ }}
+ title="Track Activity & Usage"
+ >
+ <Activity className="w-4 h-4" />
+ </Button>
  <Button
  variant="ghost" size="icon"
  className="h-8 w-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
@@ -866,6 +964,12 @@ export default function UserManager({ permissions, isSuperAdmin }: { permissions
  </TabsContent>
  </Tabs>
  )}
+ <StudentActivityTracker
+   userId={trackingUserId}
+   userName={trackingUserName}
+   isOpen={isTrackerOpen}
+   onClose={() => setIsTrackerOpen(false)}
+ />
  </div>
  );
 }
