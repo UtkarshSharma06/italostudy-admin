@@ -15,6 +15,7 @@ import {
 import { Loader2, Plus, Trash2, FileText, ChevronRight, Upload, GripVertical, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
+import NotesBulkUpload from './NotesBulkUpload';
 
 interface Subject {
  id: string;
@@ -255,6 +256,8 @@ export default function NotesManager() {
  <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Notes & PDFs</h1>
  <p className="text-slate-500 dark:text-slate-400 mt-2">Manage study materials, PDFs, and notes for students.</p>
  </div>
+ <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+ <NotesBulkUpload exam={exams.find(e => e.id === selectedExamModel)} onDone={() => { if (activeChapter) fetchMaterials(activeChapter.id); }} />
  <div className="w-full md:w-64">
  <Select value={selectedExamModel} onValueChange={setSelectedExamModel}>
  <SelectTrigger className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
@@ -266,6 +269,7 @@ export default function NotesManager() {
  ))}
  </SelectContent>
  </Select>
+ </div>
  </div>
  </div>
 
