@@ -64,7 +64,7 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
         const { data: info, error: e4 } = await db.from('exams').select('syllabus, sections').eq('id', exam!.id).maybeSingle();
         if (e4) throw e4;
         const saved: NoteChapter[] = subs.flatMap((s: any) => chaps.filter((c: any) => c.subject_id === s.id).map((c: any) => ({ id: c.id, title: c.title.trim(), subject: s.title.trim() })));
-        const list = withSyllabus(info?.syllabus, info?.sections, saved);
+        const list = withSyllabus(info?.syllabus, info?.sections, saved, subs.map((s: any) => s.title));
         if (!list.length) throw new Error(`${exam!.name} has no chapters yet. Add them first.`);
         setSubjects(subs);
         const positions: Record<string, number> = {};

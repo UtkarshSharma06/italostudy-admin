@@ -51,9 +51,10 @@ export const isNew = (id: string) => id.startsWith('new:');
 
 /**
  * All chapters to choose from: the saved ones plus those of the exam's syllabus that Notes & PDFs does not have yet,
- * in syllabus order. An exam whose note chapters differ from the syllabus keeps its own list.
+ * in syllabus order. An exam whose note chapters differ from the syllabus keeps its own list. Of such an exam only
+ * those saved subjects are filled up whose chapters agree with the syllabus, for example one that is still empty.
  */
-export function withSyllabus(syllabus: unknown, sections: unknown, existing: NoteChapter[]): NoteChapter[] {
+export function withSyllabus(syllabus: unknown, sections: unknown, existing: NoteChapter[], subjects: string[]): NoteChapter[] {
     if (!syllabus || typeof syllabus !== 'object' || Array.isArray(syllabus)) return existing;
     const order = Array.isArray(sections) ? sections.map((x: any) => String(x?.name ?? '').trim().toLowerCase()) : [];
     const place = (subject: string) => { const i = order.indexOf(subject.trim().toLowerCase()); return i < 0 ? order.length : i; };
@@ -64,6 +65,11 @@ export function withSyllabus(syllabus: unknown, sections: unknown, existing: Not
             .filter(Boolean)
             .map((title) => ({ id: `new:${subject.trim()}|${title}`, title, subject: subject.trim() })));
     const saved = (c: NoteChapter) => existing.find((x) => same(x.title, c.title) && same(x.subject, c.subject));
-    if (all.filter(saved).length !== existing.length) return existing;
-    return all.map((c) => saved(c) ?? c);
+    const merged = all.map((c) => saved(c) ?? c);
+    if (all.filter(saved).length === existing.length) return merged;
+    return subjects.flatMap((name) => {
+        const mine = existing.filter((c) => same(c.subject, name));
+        const planned = merged.filter((c) => same(c.subject, name));
+        return mine.every((c) => planned.includes(c)) ? planned : mine;
+    });
 }
