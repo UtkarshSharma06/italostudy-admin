@@ -5,13 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { matchChapters, pdfTitle, type NoteChapter } from '@/lib/notesUpload';
+import { isNew, matchChapters, pdfTitle, withSyllabus, type NoteChapter } from '@/lib/notesUpload';
 
 const db = supabase as any;
 const BUCKET = 'notes-pdfs';
 const MAX_MB = 20;
 
 interface Exam { id: string; name: string; slug: string }
+interface Subject { id: string; title: string; position: number | null }
 interface Row { file: File; title: string; targets: string[]; url?: string; problem?: string }
 
 const key = (chapterId: string, title: string) => `${chapterId}|${title.trim().toLowerCase()}`;
@@ -41,6 +42,7 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
     const input = useRef<HTMLInputElement>(null);
     const [open, setOpen] = useState(false);
     const [chapters, setChapters] = useState<NoteChapter[]>([]);
+    const [subjects, setSubjects] = useState<Subject[]>([]);
     const [taken, setTaken] = useState<Set<string>>(new Set());
     const [next, setNext] = useState<Record<string, number>>({});
     const [rows, setRows] = useState<Row[]>([]);
@@ -53,15 +55,18 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
 
     /** The chapters of the exam and what is already in them. */
     const loadExam = async () => {
-        const { data: subjects, error: e1 } = await db.from('pdf_subjects').select('id, title, position').eq('exam_model_id', exam!.id).order('position');
+        const { data: subs, error: e1 } = await db.from('pdf_subjects').select('id, title, position').eq('exam_model_id', exam!.id).order('position');
         if (e1) throw e1;
-        if (!subjects.length) throw new Error(`${exam!.name} has no subjects yet. Add the subjects and chapters first.`);
-        const { data: chaps, error: e2 } = await db.from('pdf_chapters').select('id, title, position, subject_id').in('subject_id', subjects.map((s: any) => s.id)).order('position');
+        const { data: chaps, error: e2 } = await db.from('pdf_chapters').select('id, title, position, subject_id').in('subject_id', subs.map((s: any) => s.id)).order('position');
         if (e2) throw e2;
-        if (!chaps.length) throw new Error(`${exam!.name} has no chapters yet. Add them first.`);
         const { data: mats, error: e3 } = await db.from('pdf_materials').select('title, position, chapter_id').in('chapter_id', chaps.map((c: any) => c.id));
         if (e3) throw e3;
-        const list: NoteChapter[] = subjects.flatMap((s: any) => chaps.filter((c: any) => c.subject_id === s.id).map((c: any) => ({ id: c.id, title: c.title.trim(), subject: s.title.trim() })));
+        const { data: info, error: e4 } = await db.from('exams').select('syllabus, sections').eq('id', exam!.id).maybeSingle();
+        if (e4) throw e4;
+        const saved: NoteChapter[] = subs.flatMap((s: any) => chaps.filter((c: any) => c.subject_id === s.id).map((c: any) => ({ id: c.id, title: c.title.trim(), subject: s.title.trim() })));
+        const list = withSyllabus(info?.syllabus, info?.sections, saved);
+        if (!list.length) throw new Error(`${exam!.name} has no chapters yet. Add them first.`);
+        setSubjects(subs);
         const positions: Record<string, number> = {};
         mats.forEach((m: any) => { positions[m.chapter_id] = Math.max(positions[m.chapter_id] ?? 0, (m.position ?? 0) + 1); });
         setChapters(list);
@@ -96,6 +101,37 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
     const files = rows.filter((r) => todo(r).length);
     const entries = files.reduce((n, r) => n + todo(r).length, 0);
 
+    /** Creates the subjects and chapters that the chosen files need. Returns the real id for every planned one. */
+    const createChapters = async (needed: NoteChapter[]) => {
+        const ids: Record<string, string> = {};
+        const known = [...subjects];
+        const lower = (t: string) => t.trim().toLowerCase();
+        for (const name of [...new Set(needed.map((c) => c.subject))]) {
+            let subject = known.find((s) => lower(s.title) === lower(name));
+            if (!subject) {
+                const position = known.reduce((m, s) => Math.max(m, (s.position ?? 0) + 1), 0);
+                const { data, error: e } = await db.from('pdf_subjects').insert([{ title: name, exam_model_id: exam!.id, position }]).select('id, title, position').single();
+                if (e) throw e;
+                subject = data as Subject;
+                known.push(subject);
+                setSubjects([...known]);
+            }
+            const mine = needed.filter((c) => c.subject === name);
+            // The place in the syllabus, so that chapters added later still land in the right order.
+            const order = chapters.filter((c) => lower(c.subject) === lower(name));
+            const { data, error: e } = await db.from('pdf_chapters').insert(mine.map((c) => ({ title: c.title, subject_id: subject!.id, position: order.indexOf(c) }))).select('id, title');
+            if (e) throw e;
+            const made: Record<string, string> = {};
+            mine.forEach((c) => { const hit = data.find((d: any) => d.title === c.title); if (hit) made[c.id] = hit.id; });
+            Object.assign(ids, made);
+            setChapters((all) => all.map((c) => (made[c.id] ? { ...c, id: made[c.id] } : c)));
+            setRows((all) => all.map((x) => ({ ...x, targets: x.targets.map((t) => made[t] ?? t) })));
+        }
+        return ids;
+    };
+
+    const fresh = new Set(rows.flatMap(todo).filter(isNew)).size;
+
     const save = async () => {
         setBusy('saving');
         setError('');
@@ -104,9 +140,11 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
         let count = 0;
         let checked = false;
         try {
+            const wanted = new Set(rows.flatMap(todo).filter(isNew));
+            const ids = await createChapters(chapters.filter((c) => wanted.has(c.id)));
             for (let i = 0; i < rows.length; i++) {
                 const r = rows[i];
-                const targets = todo(r);
+                const targets = todo(r).map((t) => ids[t] ?? t);
                 if (!targets.length) continue;
                 let url = r.url;
                 if (!url) {
@@ -127,7 +165,7 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
             setError(`${count} files were added before this problem: ${e.message}`);
         } finally {
             setBusy(null);
-            if (count) onDone?.();
+            onDone?.();
         }
     };
 
@@ -176,6 +214,8 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
                         </ul>
 
                         <label className="flex items-center gap-3"><Switch checked={free} disabled={Boolean(busy)} onCheckedChange={setFree} />Free for everyone. When this is off, students need the Global plan.</label>
+
+                        {fresh > 0 && <p className="text-slate-500">{fresh} of these chapters are not in Notes & PDFs yet. They are created from the exam's syllabus when you press Upload.</p>}
 
                         {!files.length && added > 0 ? (
                             <p role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-4 font-medium text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="w-5 h-5" />Done. {added} files were added.</p>

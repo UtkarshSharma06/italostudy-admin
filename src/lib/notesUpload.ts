@@ -45,3 +45,25 @@ export function matchChapters(title: string, chapters: NoteChapter[]) {
     const whole = scored.filter((x) => x.covered === 1).map((x) => x.c.id);
     return whole.length > 1 && whole.includes(scored[0].c.id) ? whole : [scored[0].c.id];
 }
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const isNew = (id: string) => id.startsWith('new:');
+
+/**
+ * All chapters to choose from: the saved ones plus those of the exam's syllabus that Notes & PDFs does not have yet,
+ * in syllabus order. An exam whose note chapters differ from the syllabus keeps its own list.
+ */
+export function withSyllabus(syllabus: unknown, sections: unknown, existing: NoteChapter[]): NoteChapter[] {
+    if (!syllabus || typeof syllabus !== 'object' || Array.isArray(syllabus)) return existing;
+    const order = Array.isArray(sections) ? sections.map((x: any) => String(x?.name ?? '').trim().toLowerCase()) : [];
+    const place = (subject: string) => { const i = order.indexOf(subject.trim().toLowerCase()); return i < 0 ? order.length : i; };
+    const all = Object.entries(syllabus as Record<string, unknown>)
+        .sort(([a], [b]) => place(a) - place(b))
+        .flatMap(([subject, topics]) => (Array.isArray(topics) ? topics : [])
+            .map((t: any) => String(typeof t === 'string' ? t : t?.name ?? '').trim())
+            .filter(Boolean)
+            .map((title) => ({ id: `new:${subject.trim()}|${title}`, title, subject: subject.trim() })));
+    const saved = (c: NoteChapter) => existing.find((x) => same(x.title, c.title) && same(x.subject, c.subject));
+    if (all.filter(saved).length !== existing.length) return existing;
+    return all.map((c) => saved(c) ?? c);
+}
