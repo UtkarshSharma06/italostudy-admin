@@ -1,3 +1,4 @@
+import { noteLink } from '@/lib/noteLink';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -173,6 +174,15 @@ export default function NotesManager() {
  toast({ title: 'Success', description: 'Chapter created' });
  }
  setIsSaving(false);
+ };
+
+ const handleViewMaterial = async (url: string) => {
+ // The tab is opened first, because browsers block it once the click is over.
+ const tab = window.open('', '_blank');
+ const link = await noteLink(url).catch(() => null);
+ if (link && tab) { tab.opener = null; tab.location.href = link; return; }
+ tab?.close();
+ toast({ variant: 'destructive', title: 'The file did not open', description: link ? 'Allow pop-ups for this page and try again.' : 'Check that the file is still in Supabase Storage, in the folder notes-pdfs.' });
  };
 
  const handleAddMaterial = async (e: React.FormEvent) => {
@@ -447,9 +457,9 @@ export default function NotesManager() {
  <div className="flex-1 min-w-0">
  <h4 className="font-semibold text-sm text-slate-900 dark:text-white truncate" title={material.title}>{material.title}</h4>
  <div className="flex items-center gap-2 mt-1">
- <a href={material.pdf_url} target="_blank" rel="noreferrer" className="text-[10px] font-black uppercase tracking-wider text-indigo-500 hover:text-indigo-600 flex items-center gap-1">
+ <button type="button" onClick={() => handleViewMaterial(material.pdf_url)} className="text-[10px] font-black uppercase tracking-wider text-indigo-500 hover:text-indigo-600 flex items-center gap-1">
  View PDF
- </a>
+ </button>
  <span className="text-slate-300 dark:text-slate-700 dark:text-slate-300">•</span>
  <span className={cn(
  "text-[10px] font-black uppercase tracking-wider",

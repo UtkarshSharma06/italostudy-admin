@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { BUCKET, noteLink } from '@/lib/noteLink';
 import { isNew, matchChapters, pdfTitle, withSyllabus, type NoteChapter } from '@/lib/notesUpload';
 
 const db = supabase as any;
-const BUCKET = 'notes-pdfs';
 const MAX_MB = 20;
 
 interface Exam { id: string; name: string; slug: string }
@@ -31,10 +31,11 @@ async function store(file: File, examSlug: string): Promise<string> {
     return files.getPublicUrl(path).data.publicUrl;
 }
 
-/** Students must be able to open the file, so the first one is checked before anything is added. */
+/** The first file is opened once before anything is added. Note PDFs are private, so that needs a short-lived link. */
 async function checkOpens(url: string) {
-    const ok = await fetch(url, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok).catch(() => false);
-    if (!ok) throw new Error('The file was saved, but it cannot be opened. In Supabase, under Storage, the bucket notes-pdfs must be public. Then press Upload again.');
+    const link = await noteLink(url);
+    const ok = link && await fetch(link, { cache: 'no-store', headers: { Range: 'bytes=0-99' } }).then((r) => r.ok).catch(() => false);
+    if (!ok) throw new Error('The file was saved, but it cannot be opened. Run supabase/notes-storage.sql in the Supabase SQL editor, then press Upload again.');
 }
 
 /** Uploads many PDFs at once and adds each one to the chapter its title belongs to. */
