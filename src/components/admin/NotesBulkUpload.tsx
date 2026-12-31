@@ -5,21 +5,35 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { uploadToCloudinary } from '@/lib/cloudinary';
 import { matchChapters, pdfTitle, type NoteChapter } from '@/lib/notesUpload';
 
 const db = supabase as any;
-const MAX_MB = 10;
+const BUCKET = 'notes-pdfs';
+const MAX_MB = 20;
 
 interface Exam { id: string; name: string; slug: string }
 interface Row { file: File; title: string; targets: string[]; url?: string; problem?: string }
 
 const key = (chapterId: string, title: string) => `${chapterId}|${title.trim().toLowerCase()}`;
 
-/** Students must be able to open the file. Some Cloudinary accounts block PDFs until a setting is changed. */
+/** Saves the PDF in Supabase Storage. The random part of the name keeps two files with the same name apart. */
+async function store(file: File, examSlug: string): Promise<string> {
+    const name = file.name.toLowerCase().replace(/\.pdf$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'notes';
+    const path = `${examSlug}/${crypto.randomUUID()}/${name}.pdf`;
+    const files = supabase.storage.from(BUCKET);
+    const { error } = await files.upload(path, file, { contentType: 'application/pdf', cacheControl: '31536000' });
+    if (error) {
+        if (/bucket not found/i.test(error.message)) throw new Error('The storage for notes does not exist yet. Run supabase/notes-storage.sql once in the Supabase SQL editor, then press Upload again.');
+        if (/row-level security/i.test(error.message)) throw new Error('Supabase did not allow the upload. Run supabase/notes-storage.sql in the Supabase SQL editor and check that your account has the role admin.');
+        throw new Error(error.message);
+    }
+    return files.getPublicUrl(path).data.publicUrl;
+}
+
+/** Students must be able to open the file, so the first one is checked before anything is added. */
 async function checkOpens(url: string) {
     const ok = await fetch(url, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok).catch(() => false);
-    if (!ok) throw new Error('The file was uploaded, but Cloudinary does not let anyone open it. In Cloudinary go to Settings, Security and switch on "Allow delivery of PDF and ZIP files". Then press Upload again.');
+    if (!ok) throw new Error('The file was saved, but it cannot be opened. In Supabase, under Storage, the bucket notes-pdfs must be public. Then press Upload again.');
 }
 
 /** Uploads many PDFs at once and adds each one to the chapter its title belongs to. */
@@ -96,7 +110,7 @@ export default function NotesBulkUpload({ exam, onDone }: { exam?: Exam; onDone?
                 if (!targets.length) continue;
                 let url = r.url;
                 if (!url) {
-                    url = (await uploadToCloudinary(r.file, `notes/${exam!.slug}`)).secure_url;
+                    url = await store(r.file, exam!.slug);
                     // Kept, so that a second attempt does not upload the same file again.
                     change(i, { url });
                 }
