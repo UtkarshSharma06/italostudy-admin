@@ -29,6 +29,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Visual
 import { MathText } from '@/components/MathText';
 import { cn } from '@/lib/utils';
 import MediaEditor from '@/components/admin/MediaEditor';
+import QuestionBankImport from '@/components/admin/QuestionBankImport';
 import QuestionMedia from '@/components/QuestionMedia';
 import { MediaContent } from '@/types/test';
 
@@ -508,6 +509,7 @@ export default function PracticeManager() {
  </Button>
  </>
  )}
+ <QuestionBankImport onDone={(slug) => { fetchExams(); if (slug === selectedExamId) fetchQuestions(); else setSelectedExamId(slug); }} />
  <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
  <DialogTrigger asChild>
  <Button className="h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase shadow-lg shadow-indigo-100 active:scale-95 transition-all">
