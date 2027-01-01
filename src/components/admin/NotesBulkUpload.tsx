@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { BUCKET, noteLink } from '@/lib/noteLink';
+import { BUCKET, noteLink, PRIVATE_FOLDER } from '@/lib/noteLink';
 import { isNew, matchChapters, pdfTitle, withSyllabus, type NoteChapter } from '@/lib/notesUpload';
 
 const db = supabase as any;
@@ -20,7 +20,7 @@ const key = (chapterId: string, title: string) => `${chapterId}|${title.trim().t
 /** Saves the PDF in Supabase Storage. The random part of the name keeps two files with the same name apart. */
 async function store(file: File, examSlug: string): Promise<string> {
     const name = file.name.toLowerCase().replace(/\.pdf$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'notes';
-    const path = `${examSlug}/${crypto.randomUUID()}/${name}.pdf`;
+    const path = `${PRIVATE_FOLDER}/${examSlug}/${crypto.randomUUID()}/${name}.pdf`;
     const files = supabase.storage.from(BUCKET);
     const { error } = await files.upload(path, file, { contentType: 'application/pdf', cacheControl: '31536000' });
     if (error) {

@@ -17,6 +17,7 @@ import { Loader2, Plus, Trash2, FileText, ChevronRight, Upload, GripVertical, Ch
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import NotesBulkUpload from './NotesBulkUpload';
+import NotesNewLinks from './NotesNewLinks';
 
 interface Subject {
  id: string;
@@ -282,6 +283,8 @@ export default function NotesManager() {
  </div>
  </div>
  </div>
+
+ <NotesNewLinks onDone={() => { if (activeChapter) fetchMaterials(activeChapter.id); }} />
 
  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
  {/* Subjects Column */}
